@@ -1,0 +1,47 @@
+name: Build & Test MERGE
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (VST3 + CLAP + Standalone)
+            os: windows-latest
+            artifact_name: MERGE-Windows
+          - name: macOS Universal (VST3 + AU + CLAP + Standalone)
+            os: macos-latest
+            artifact_name: MERGE-macOS
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMERGE_COPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Run Self-Tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload Built Plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            build/MERGE_artefacts/Release/VST3
+            build/MERGE_artefacts/Release/AU
+            build/MERGE_artefacts/Release/CLAP
+            build/MERGE_artefacts/Release/Standalone
+          if-no-files-found: ignore
