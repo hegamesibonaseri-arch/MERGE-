@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MERGE — Interactive User Manual</title>
+<style>
+  :root {
+    --bg: #111317;
+    --panel: #191c22;
+    --card: #20242c;
+    --border: #2e3440;
+    --text: #e6edf3;
+    --muted: #9aa4b2;
+    --cyan: #38bdf8;
+    --amber: #ffb830;
+    --magenta: #f43f5e;
+    --green: #2ee59d;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    font-size: 13.5px;
+  }
+  .page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 36px 40px 56px;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Cover */
+  .cover {
+    background: linear-gradient(135deg, #1b1f27 0%, #12151b 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 40px 36px;
+    margin-bottom: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, var(--cyan), var(--amber), var(--magenta));
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    margin-bottom: 14px;
+  }
+  .cover h1 {
+    margin: 0 0 8px;
+    font-size: 40px;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+  }
+  .cover .subtitle {
+    margin: 0 0 22px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+  }
+
+  /* Interactive TOC */
+  .toc {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+  }
+  .toc h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .toc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 24px;
+  }
+  .toc a {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--card);
+    border: 1px solid transparent;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .toc a span { color: var(--muted); font-weight: 400; }
+  .toc a:hover { border-color: var(--cyan); text-decoration: none; }
+
+  /* Sections */
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+    page-break-inside: avoid;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.02em;
+  }
+  .top-link {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .m01 { color: var(--cyan); }
+  .m02 { color: var(--amber); }
+  .m03 { color: var(--magenta); }
+  .ok  { color: var(--green); }
+
+  h3 {
+    margin: 18px 0 8px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  p { margin: 0 0 10px; color: #d5dce6; }
+  ul { margin: 6px 0 12px 18px; padding: 0; }
+  li { margin-bottom: 5px; color: #d5dce6; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px;
+    font-size: 12.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--card);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  code {
+    font-family: Consolas, "Cascadia Code", monospace;
+    background: #101318;
+    border: 1px solid #2a303b;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #93c5fd;
+  }
+
+  /* Callouts */
+  .callout {
+    background: var(--card);
+    border-left: 3px solid var(--cyan);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+    font-size: 12.5px;
+  }
+  .callout.amber { border-left-color: var(--amber); }
+  .callout.magenta { border-left-color: var(--magenta); }
+  .callout.green { border-left-color: var(--green); }
+
+  /* Signal flow diagram */
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0;
+    padding: 14px;
+    background: #12151b;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .flow-box {
+    padding: 7px 11px;
+    border-radius: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .flow-box.c1 { border-color: var(--cyan); color: var(--cyan); }
+  .flow-box.c2 { border-color: var(--amber); color: var(--amber); }
+  .flow-box.c3 { border-color: var(--magenta); color: var(--magenta); }
+  .arrow { color: var(--muted); font-weight: 700; }
+
+  @media print {
+    body { background: #111317 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page { max-width: none; padding: 18px 24px; }
+    section { break-inside: avoid; }
+    .page-break { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="top">
+
+  <div class="cover">
+    <div class="badge">USER MANUAL &bull; VERSION 1.0</div>
+    <h1>MERGE</h1>
+    <p class="subtitle">3-Module Hybrid FX Processor &mdash; Time &amp; Gate &bull; Chord-Sway Pitch &bull; Sidechain Pump</p>
+    <div class="meta-row">
+      <div class="meta-pill">Formats: VST3 &bull; AU &bull; CLAP &bull; Standalone</div>
+      <div class="meta-pill">Engine: C++20 / JUCE 8</div>
+      <div class="meta-pill">Latency: Constant 24 ms PDC</div>
+      <div class="meta-pill">Bespoke Audio</div>
+    </div>
+  </div>
+
+  <div class="toc">
+    <h2>Interactive Contents (Click Any Section to Jump)</h2>
+    <div class="toc-grid">
+      <a href="#overview">1. Overview &amp; Signal Flow <span>Architecture</span></a>
+      <a href="#interface">2. Interface &amp; Interactive Scope <span>UI &amp; Splines</span></a>
+      <a href="#m01">3. Module 01: Time &amp; Gate <span class="m01">Cyan</span></a>
+      <a href="#m02">4. Module 02: Chord-Sway Pitch <span class="m02">Amber</span></a>
+      <a href="#m03">5. Module 03: Sidechain Pump <span class="m03">Magenta</span></a>
+      <a href="#master">6. Master Strip, Latency &amp; Bypass <span>PDC &amp; Limiter</span></a>
+      <a href="#presets">7. Factory Presets, A/B &amp; Undo <span>12 Presets</span></a>
+      <a href="#specs">8. Technical Specifications &amp; Build <span>QA &amp; CMake</span></a>
+    </div>
+  </div>
+
+  <!-- 1. OVERVIEW -->
+  <section id="overview">
+    <div class="section-head">
+      <h2>1. Overview &amp; Signal Flow</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      <strong>MERGE</strong> combines three synchronized, reorderable real-time processors into a single phase-aligned
+      workstation. Drag the routing pills in the header bar to arrange the three modules in any of the 6 possible serial orders.
+    </p>
+    <div class="flow">
+      <div class="flow-box">Input Trim</div><span class="arrow">&rarr;</span>
+      <div class="flow-box c1">M01: Time &amp; Gate</div><span class="arrow">&rarr;</span>
+      <div class="flow-box c2">M02: Chord-Sway</div><span class="arrow">&rarr;</span>
+      <div class="flow-box c3">M03: Sidechain Pump</div><span class="arrow">&rarr;</span>
+      <div class="flow-box">Master Mix (PDC-Aligned Dry)</div><span class="arrow">&rarr;</span>
+      <div class="flow-box">Ceiling Limiter</div>
+    </div>
+    <div class="callout green">
+      <strong>Bit-Exact Bypass &amp; Parallel Dry:</strong> Each module's DC blocker runs strictly on its wet path.
+      Setting <code>Master Mix = 0%</code>, bypassing any individual module, or engaging host <code>Bypass</code>
+      outputs a latency-compensated, bit-exact copy of the input signal with zero phase shift.
+    </div>
+  </section>
+
+  <!-- 2. INTERFACE -->
+  <section id="interface">
+    <div class="section-head">
+      <h2>2. Interface &amp; Interactive Scope</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      The top half of MERGE is a unified 60 Hz oscilloscope showing the incoming waveform silhouette alongside
+      real-time curves for all three modules, live telemetry readout pills, and draggable spline nodes.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Gesture / Control</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Drag Chain Pills (Header)</strong></td><td>Reorder <code>M01</code>, <code>M02</code>, and <code>M03</code> across all 6 serial permutations.</td></tr>
+        <tr><td><strong>Click Workspace Tabs</strong></td><td>Switch the lower control deck between M01 (Cyan), M02 (Amber), and M03 (Magenta).</td></tr>
+        <tr><td><strong>Tab Power Toggles</strong></td><td>Bypass or enable each module independently with click-free crossfading.</td></tr>
+        <tr><td><strong>Drag Scope Nodes (M01 / M03)</strong></td><td>Edit custom time-offset (M01) or pump-ducking (M03) curves. Snaps to 1/16 grid; hold <code>Shift</code> or <code>Alt</code> for free movement; right-click while dragging to cancel.</td></tr>
+        <tr><td><strong>Double-Click Scope (M01 / M03)</strong></td><td>Add a new spline node on the plot, or double-click an existing node to delete it (minimum 2 nodes per curve).</td></tr>
+        <tr><td><strong>Double-Click Any Knob</strong></td><td>Reset the parameter to its default value.</td></tr>
+        <tr><td><strong>Footer Status LEDs</strong></td><td><code>MIDI IN: ACTIVE</code> lights when MIDI notes are held; <code>EXT SC: ACTIVE</code> lights when the external sidechain bus receives audio.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>Project Recall:</strong> Custom M01 and M03 spline curves are owned by the processor and saved inside your
+      DAW project (<code>stateVersion 2</code>). Closing the plugin window or reloading the session restores your exact curves.
+    </div>
+  </section>
+
+  <!-- 3. MODULE 01 -->
+  <section id="m01" class="page-break">
+    <div class="section-head">
+      <h2 class="m01">3. Module 01: Time &amp; Gate</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      A 24-second circular ring buffer (supporting up to 4 full bars down to 40 BPM) with cubic interpolation,
+      automatic cosine anti-click crossfading on time jumps, and four trigger modes.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Parameter</th><th>Range / Options</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>M01 Bypass</code></td><td>On / Off</td><td>Click-free bypass (bit-exact dry when bypassed).</td></tr>
+        <tr><td><code>Sensitivity</code></td><td>0 &ndash; 100%</td><td>Adjusts transient flux sensitivity in Transient trigger mode.</td></tr>
+        <tr><td><code>Mix (Dry/Wet)</code></td><td>0 &ndash; 100%</td><td>Blends live input with the time-manipulated ring buffer output.</td></tr>
+        <tr><td><code>Threshold</code></td><td>&minus;48 to 0 dB</td><td>Base transient detection threshold for automatic retriggering.</td></tr>
+        <tr><td><code>De-Click</code></td><td>0 &ndash; 10 ms</td><td>Cosine crossfade length applied whenever the read head jumps by &gt; 1 ms.</td></tr>
+        <tr><td><code>Grid</code></td><td>1/2, 1, 2, 4 Bars</td><td>Cycle duration synced to host tempo and time signature (20 &ndash; 999 BPM).</td></tr>
+        <tr><td><code>Trigger Mode</code></td><td>Host Sync, Transient, MIDI Trig, M02 Sustain Link</td><td>
+          <strong>Host Sync:</strong> Locks phase to DAW PPQ.<br>
+          <strong>Transient:</strong> Resets phase on incoming audio attacks.<br>
+          <strong>MIDI Trig:</strong> Sample-accurate reset on incoming MIDI Note-On.<br>
+          <strong>M02 Sustain Link:</strong> Triggers once on the rising edge of M02's sustain detector.
+        </td></tr>
+        <tr><td><code>Pattern</code></td><td>Half-Speed, Stutter 1/16, Tape-Stop, Reverse</td><td>Selects the built-in time-offset curve (clicking a pattern disables custom M01 spline override).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. MODULE 02 -->
+  <section id="m02">
+    <div class="section-head">
+      <h2 class="m02">4. Module 02: Chord-Sway Pitch</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      Sustain-triggered granular pitch shifter with dual-envelope onset detection, harmonic scale/MIDI chord targeting,
+      an anti-imaging State Variable Filter, and decimated YIN pitch-period tracking in Mono mode.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Parameter</th><th>Range / Options</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>M02 Bypass</code></td><td>On / Off</td><td>Click-free bypass (maintains constant 24 ms alignment).</td></tr>
+        <tr><td><code>Sensitivity</code></td><td>0 &ndash; 100%</td><td>Shortens the sustain hold time (1200 ms down to 120 ms) and scales harmonic sway depth.</td></tr>
+        <tr><td><code>Harmonic Mix</code></td><td>0 &ndash; 100%</td><td>Blends latency-aligned dry signal with the pitch-swayed voice.</td></tr>
+        <tr><td><code>Glide Speed</code></td><td>50 &ndash; 800 ms</td><td>Time taken for the pitch sway envelope to bloom to its target interval.</td></tr>
+        <tr><td><code>Key &amp; Scale</code></td><td>C &ndash; B / Major, Minor, Dorian, Pentatonic</td><td>Defines the fallback harmonic target (3rd or 5th) when MIDI Follow is off or no notes are held.</td></tr>
+        <tr><td><code>MIDI Follow</code></td><td>On / Off</td><td>Targets the nearest held MIDI chord tone relative to the lowest held note. Automatically clears stuck notes on All-Notes-Off (CC123) and transport stop.</td></tr>
+        <tr><td><code>Poly Chord Mode</code></td><td>On / Off</td><td><strong>On:</strong> Wide 48 ms grain window for polyphonic chords.<br><strong>Off (Mono):</strong> Tighter 24 ms window synced to the YIN-tracked pitch period. Reported latency stays constant at 24 ms either way.</td></tr>
+        <tr><td><code>Contour</code></td><td>Sway &amp; Bloom, Anticipate, Gravity Pull, Fretless</td><td>Shapes the pitch-glide curve and harmonic interval selection.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 5. MODULE 03 -->
+  <section id="m03" class="page-break">
+    <div class="section-head">
+      <h2 class="m03">5. Module 03: Sidechain Pump</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      Tempo-synced or external-sidechain-triggered rhythmic ducker featuring a 24 dB/oct Linkwitz-Riley
+      Sub-Safe crossover, independent sub/top ducking depths, and click-free one-pole gain smoothing.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Parameter</th><th>Range / Options</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>M03 Bypass</code></td><td>On / Off</td><td>Bit-transparent bypass (removes crossover allpass and DC filter completely).</td></tr>
+        <tr><td><code>Sensitivity</code></td><td>0 &ndash; 100%</td><td>Overall ducking depth applied to the pump curve.</td></tr>
+        <tr><td><code>Mix (Parallel)</code></td><td>0 &ndash; 100%</td><td>Parallel wet/dry blend of the ducked signal.</td></tr>
+        <tr><td><code>Rate</code></td><td>1/2, 1/4, 1/8, 1/16 Beat</td><td>Cycle rate for tempo-synced pumping and external sidechain trigger envelope length.</td></tr>
+        <tr><td><code>Sub-Safe Crossover</code></td><td>OFF, 80 Hz, 120 Hz, 160 Hz</td><td>Splits audio into Low and High bands via 24 dB/oct Linkwitz-Riley filters for multiband ducking.</td></tr>
+        <tr><td><code>Sub Duck / Top Duck</code></td><td>0 &ndash; 100% each</td><td>Independent ducking depth for frequencies below and above the crossover point.</td></tr>
+        <tr><td><code>Smoothing</code></td><td>0 &ndash; 5 ms</td><td>Stateful one-pole gain smoothing to eliminate clicks without resetting gain on automation changes.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout magenta">
+      <strong>External Sidechain (<code>EXT SC IN</code>):</strong> Route a kick or trigger track to MERGE's stereo sidechain input bus.
+      When sidechain audio crosses the trigger threshold, M03 fires a one-shot pump envelope and lights the footer <code>EXT SC: ACTIVE</code> LED.
+    </div>
+  </section>
+
+  <!-- 6. MASTER -->
+  <section id="master">
+    <div class="section-head">
+      <h2>6. Master Strip, Latency &amp; Bypass</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Control</th><th>Range</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Input Trim</code></td><td>&minus;24 to +24 dB</td><td>Smoothed input gain stage feeding the three-module chain.</td></tr>
+        <tr><td><code>Master Mix</code></td><td>0 &ndash; 100%</td><td>Blends the untouched, 24 ms PDC-aligned dry signal with the processed chain.</td></tr>
+        <tr><td><code>Ceiling</code></td><td>&minus;12 to 0 dB</td><td>Target peak ceiling for the output limiter and final brickwall clamp.</td></tr>
+        <tr><td><code>Limiter</code></td><td>On / Off</td><td>Engages the safety limiter + strict brickwall ceiling clamp (guarantees output never exceeds <code>Ceiling</code>).</td></tr>
+        <tr><td><code>Host Bypass</code></td><td>DAW Bypass</td><td>Exposed via <code>getBypassParameter()</code> and <code>processBlockBypassed()</code> with exact 24 ms delay matching.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 7. PRESETS -->
+  <section id="presets" class="page-break">
+    <div class="section-head">
+      <h2>7. Factory Presets, A/B &amp; Undo</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <p>
+      MERGE ships with <strong>12 factory presets</strong> across four categories, synchronized with your DAW's program browser.
+      <strong>A/B</strong> comparison and <strong>Undo/Redo</strong> (32-step bounded UI history) live in the processor,
+      include custom spline curves, survive closing the editor, and never record DAW automation.
+    </p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Preset Name</th><th>Category</th><th>Routing</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Harmonic Drift &amp; Pump</td><td>Hybrid</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>2</td><td>Sustain Stutter Bloom</td><td>Hybrid</td><td>M2 &rarr; M1 &rarr; M3</td></tr>
+        <tr><td>3</td><td>Velvet Tape &amp; Sidechain</td><td>Hybrid</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>4</td><td>Neo-Soul Chord Glide</td><td>Pitch</td><td>M2 &rarr; M1 &rarr; M3</td></tr>
+        <tr><td>5</td><td>Pedal Steel Anticipation</td><td>Pitch</td><td>M2 &rarr; M1 &rarr; M3</td></tr>
+        <tr><td>6</td><td>Octave Shimmer Swell</td><td>Pitch</td><td>M2 &rarr; M3 &rarr; M1</td></tr>
+        <tr><td>7</td><td>1/16 Transient Stutter</td><td>Time</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>8</td><td>End-of-Bar Tape-Stop</td><td>Time</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>9</td><td>Half-Speed Trap Flip</td><td>Time</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>10</td><td>Sub-Safe House Duck</td><td>Pump</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>11</td><td>Heavy Festival Pump</td><td>Pump</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+        <tr><td>12</td><td>UK Garage 2-Step Bounce</td><td>Pump</td><td>M1 &rarr; M2 &rarr; M3</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 8. SPECS -->
+  <section id="specs">
+    <div class="section-head">
+      <h2>8. Technical Specifications &amp; Build</h2>
+      <a class="top-link" href="#top">&uarr; Contents</a>
+    </div>
+    <ul>
+      <li><strong>Supported Formats:</strong> VST3, AU (<code>aumf</code> MusicEffect), CLAP (1.2.10), Standalone.</li>
+      <li><strong>Channel Layouts:</strong> Mono &rarr; Mono, Stereo &rarr; Stereo, plus optional Mono/Stereo External Sidechain input.</li>
+      <li><strong>Sample Rates:</strong> Verified from 44.1 kHz to 192 kHz across block sizes 1 to 4096 samples.</li>
+      <li><strong>Real-Time Safety:</strong> Zero heap allocations, zero locks, and zero blocking calls in <code>processBlock()</code>; <code>ScopedNoDenormals</code> enabled; automatic NaN/Inf input sanitization and internal filter self-healing.</li>
+      <li><strong>Build Commands:</strong>
+        <code>cmake -S . -B build -DCMAKE_BUILD_TYPE=Release</code> &rarr;
+        <code>cmake --build build --config Release -j8</code> &rarr;
+        <code>ctest --test-dir build --output-on-failure</code>
+      </li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>

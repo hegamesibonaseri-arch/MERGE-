@@ -1,0 +1,9 @@
+﻿build/
+build-debug/
+cmake-build-*/
+out/
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
