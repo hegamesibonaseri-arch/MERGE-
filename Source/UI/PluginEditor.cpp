@@ -333,10 +333,22 @@ void MergeAudioProcessorEditor::paint(juce::Graphics& g)
     g.fillAll(MergeColors::chassisDark);
 
     auto headerArea = bounds.withHeight(60.0f);
-    juce::ColourGradient alumGrad(MergeColors::aluminumLight, 0.0f, 0.0f,
+    juce::ColourGradient alumGrad(MergeColors::aluminumLight.brighter(0.05f), 0.0f, 0.0f,
                                   MergeColors::aluminumDark, 0.0f, 60.0f, false);
+    alumGrad.addColour(0.45, MergeColors::aluminumLight);
     g.setGradientFill(alumGrad);
     g.fillRect(headerArea);
+
+    // Subtle horizontal brushed-aluminum grain and machined bevel edges
+    for (float y = 2.0f; y < 58.0f; y += 3.0f)
+    {
+        g.setColour(juce::Colours::white.withAlpha(0.045f));
+        g.drawHorizontalLine(static_cast<int>(y), 0.0f, bounds.getWidth());
+    }
+    g.setColour(juce::Colours::white.withAlpha(0.55f));
+    g.drawHorizontalLine(0, 0.0f, bounds.getWidth());
+    g.setColour(juce::Colours::black.withAlpha(0.42f));
+    g.drawHorizontalLine(59, 0.0f, bounds.getWidth());
 
     g.setColour(juce::Colour(0xff14161a));
     g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
@@ -346,14 +358,35 @@ void MergeAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("3-MODULE HYBRID FX PROCESSOR (TIME • PITCH • PUMP)", 18, 33, 330, 16, juce::Justification::centredLeft);
 
     auto footerArea = bounds.withTrimmedTop(bounds.getHeight() - 34.0f);
-    g.setGradientFill(alumGrad);
+    juce::ColourGradient footerGrad(MergeColors::aluminumLight, 0.0f, footerArea.getY(),
+                                    MergeColors::aluminumDark.darker(0.06f), 0.0f, footerArea.getBottom(), false);
+    g.setGradientFill(footerGrad);
     g.fillRect(footerArea);
+    for (float y = footerArea.getY() + 2.0f; y < footerArea.getBottom() - 2.0f; y += 3.0f)
+    {
+        g.setColour(juce::Colours::white.withAlpha(0.04f));
+        g.drawHorizontalLine(static_cast<int>(y), 0.0f, bounds.getWidth());
+    }
+    g.setColour(juce::Colours::white.withAlpha(0.45f));
+    g.drawHorizontalLine(static_cast<int>(footerArea.getY()), 0.0f, bounds.getWidth());
+    g.setColour(juce::Colours::black.withAlpha(0.35f));
+    g.drawHorizontalLine(static_cast<int>(footerArea.getBottom()) - 1, 0.0f, bounds.getWidth());
 
     auto drawStatusLed = [&](float x, bool isLit, juce::Colour litCol, const juce::String& label)
     {
         const float cy = footerArea.getCentreY();
+        if (isLit)
+        {
+            g.setColour(litCol.withAlpha(0.32f));
+            g.fillEllipse(x - 2.5f, cy - 7.0f, 14.0f, 14.0f);
+        }
         g.setColour(isLit ? litCol : juce::Colour(0xff525866));
         g.fillEllipse(x, cy - 4.5f, 9.0f, 9.0f);
+        if (isLit)
+        {
+            g.setColour(juce::Colours::white.withAlpha(0.60f));
+            g.fillEllipse(x + 2.0f, cy - 3.0f, 3.0f, 3.0f);
+        }
         g.setColour(juce::Colour(0xff1c1f24));
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawText(label, static_cast<int>(x + 14.0f), static_cast<int>(footerArea.getY()), 125, 34, juce::Justification::centredLeft);

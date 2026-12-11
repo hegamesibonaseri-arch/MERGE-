@@ -57,67 +57,100 @@ public:
         const auto accentColour = slider.findColour(juce::Slider::rotarySliderFillColourId);
         const bool isPrimaryHero = (radius >= 44.0f);
 
+        // Radial tick marks
         const int numTicks = isPrimaryHero ? 21 : 13;
         for (int t = 0; t < numTicks; ++t)
         {
             const float norm = static_cast<float>(t) / static_cast<float>(numTicks - 1);
             const float tickAngle = rotaryStartAngle + norm * (rotaryEndAngle - rotaryStartAngle);
             const bool isLit = (norm <= sliderPos + 0.001f);
-            const float innerR = radius + 1.0f;
-            const float outerR = radius + ((t % 5 == 0) ? 5.0f : 3.0f);
+            const float innerR = radius + 1.5f;
+            const float outerR = radius + ((t % 5 == 0) ? 5.5f : 3.2f);
 
             const float sinA = std::sin(tickAngle);
             const float cosA = -std::cos(tickAngle);
-            g.setColour(isLit ? accentColour.withAlpha(0.85f) : juce::Colour(0xff474e5c));
+            g.setColour(isLit ? accentColour.withAlpha(0.92f) : juce::Colour(0xff4a5160));
             g.drawLine(centre.x + sinA * innerR, centre.y + cosA * innerR,
                        centre.x + sinA * outerR, centre.y + cosA * outerR,
                        (t % 5 == 0) ? 1.5f : 1.0f);
         }
 
+        // Recessed track trough
         const float trackRadius = radius - 3.0f;
         juce::Path backgroundArc;
         backgroundArc.addCentredArc(centre.x, centre.y, trackRadius, trackRadius,
                                     0.0f, rotaryStartAngle, rotaryEndAngle, true);
-        g.setColour(juce::Colour(0xff0f1216));
-        g.strokePath(backgroundArc, juce::PathStrokeType(isPrimaryHero ? 4.0f : 3.0f,
+        g.setColour(juce::Colour(0xff0b0d11));
+        g.strokePath(backgroundArc, juce::PathStrokeType(isPrimaryHero ? 4.4f : 3.4f,
                                                          juce::PathStrokeType::curved,
                                                          juce::PathStrokeType::rounded));
 
+        // Dual-layer neon value arc
         if (sliderPos > 0.001f)
         {
             juce::Path valueArc;
             valueArc.addCentredArc(centre.x, centre.y, trackRadius, trackRadius,
                                    0.0f, rotaryStartAngle, angle, true);
-            g.setColour(accentColour.withAlpha(0.28f));
-            g.strokePath(valueArc, juce::PathStrokeType(isPrimaryHero ? 8.0f : 5.5f,
+            g.setColour(accentColour.withAlpha(0.20f));
+            g.strokePath(valueArc, juce::PathStrokeType(isPrimaryHero ? 10.0f : 7.0f,
                                                         juce::PathStrokeType::curved,
                                                         juce::PathStrokeType::rounded));
-            g.setColour(accentColour);
-            g.strokePath(valueArc, juce::PathStrokeType(isPrimaryHero ? 3.5f : 2.6f,
+            g.setColour(accentColour.withAlpha(0.45f));
+            g.strokePath(valueArc, juce::PathStrokeType(isPrimaryHero ? 6.0f : 4.2f,
+                                                        juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
+            g.setColour(accentColour.brighter(0.15f));
+            g.strokePath(valueArc, juce::PathStrokeType(isPrimaryHero ? 3.2f : 2.4f,
                                                         juce::PathStrokeType::curved,
                                                         juce::PathStrokeType::rounded));
         }
 
-        const float capRadius = radius * 0.72f;
+        // 3D machined knob skirt + cast shadow
+        const float skirtRadius = radius * 0.78f;
+        const auto skirtBounds = juce::Rectangle<float>(skirtRadius * 2.0f, skirtRadius * 2.0f).withCentre(centre);
+
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillEllipse(skirtBounds.translated(1.5f, 4.5f).expanded(1.0f));
+        g.setColour(juce::Colours::black.withAlpha(0.32f));
+        g.fillEllipse(skirtBounds.translated(2.5f, 6.5f).expanded(2.5f));
+
+        juce::ColourGradient skirtGrad(juce::Colour(0xff4a4f59), centre.x - skirtRadius * 0.6f, centre.y - skirtRadius * 0.7f,
+                                       juce::Colour(0xff14171c), centre.x + skirtRadius * 0.7f, centre.y + skirtRadius * 0.7f, false);
+        g.setGradientFill(skirtGrad);
+        g.fillEllipse(skirtBounds);
+
+        // Brushed aluminum bevelled top cap
+        const float capRadius = radius * 0.68f;
         const auto capBounds = juce::Rectangle<float>(capRadius * 2.0f, capRadius * 2.0f).withCentre(centre);
 
-        g.setColour(juce::Colours::black.withAlpha(0.60f));
-        g.fillEllipse(capBounds.translated(0.0f, 3.0f));
-
-        juce::ColourGradient metalGrad(juce::Colour(0xffeae7df), centre.x - capRadius * 0.6f, centre.y - capRadius * 0.6f,
-                                       juce::Colour(0xff77746c), centre.x + capRadius * 0.7f, centre.y + capRadius * 0.7f, false);
+        juce::ColourGradient metalGrad(juce::Colour(0xfff4f2ec), centre.x - capRadius * 0.65f, centre.y - capRadius * 0.65f,
+                                       juce::Colour(0xff6b6860), centre.x + capRadius * 0.75f, centre.y + capRadius * 0.75f, false);
+        metalGrad.addColour(0.45, juce::Colour(0xffd7d3c8));
+        metalGrad.addColour(0.72, juce::Colour(0xff9a968b));
         g.setGradientFill(metalGrad);
         g.fillEllipse(capBounds);
 
-        g.setColour(juce::Colours::white.withAlpha(0.42f));
-        g.drawEllipse(capBounds.reduced(0.8f), 1.0f);
+        // Subtle lathe-turned concentric rings on top face
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.drawEllipse(capBounds.reduced(capRadius * 0.22f), 0.75f);
+        g.setColour(juce::Colours::black.withAlpha(0.12f));
+        g.drawEllipse(capBounds.reduced(capRadius * 0.45f), 0.75f);
 
+        // Top chamfer highlight rim
+        juce::ColourGradient rimGrad(juce::Colours::white.withAlpha(0.78f), centre.x - capRadius * 0.7f, centre.y - capRadius * 0.7f,
+                                     juce::Colours::black.withAlpha(0.35f), centre.x + capRadius * 0.7f, centre.y + capRadius * 0.7f, false);
+        g.setGradientFill(rimGrad);
+        g.drawEllipse(capBounds.reduced(0.6f), 1.25f);
+
+        // Recessed machined indicator notch
         juce::Path pointer;
-        const float pointerLen = capRadius * 0.66f;
-        pointer.addRoundedRectangle(-1.5f, -capRadius + 3.0f, 3.0f, pointerLen, 1.3f);
+        const float pointerLen = capRadius * 0.62f;
+        pointer.addRoundedRectangle(-1.6f, -capRadius + 2.5f, 3.2f, pointerLen, 1.4f);
         pointer.applyTransform(juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
         g.setColour(juce::Colour(0xff14161a));
         g.fillPath(pointer);
+        g.setColour(juce::Colours::white.withAlpha(0.28f));
+        g.strokePath(pointer, juce::PathStrokeType(0.6f));
     }
 
     void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
@@ -229,23 +262,38 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
         const bool enabled = isModuleEnabled();
-
-        g.setColour(juce::Colour(0xff12151a));
-        g.fillRoundedRectangle(bounds, bounds.getHeight() * 0.5f);
-        g.setColour(enabled ? accent.withAlpha(0.75f) : juce::Colour(0xff383e4a));
-        g.drawRoundedRectangle(bounds, bounds.getHeight() * 0.5f, 1.2f);
-
-        const float dotR = 5.5f;
-        const float dotX = enabled ? (bounds.getRight() - 12.0f) : (bounds.getX() + 12.0f);
-        const float dotY = bounds.getCentreY();
+        const float corner = bounds.getHeight() * 0.5f;
 
         if (enabled)
         {
-            g.setColour(accent.withAlpha(0.35f));
-            g.fillEllipse(dotX - dotR * 1.7f, dotY - dotR * 1.7f, dotR * 3.4f, dotR * 3.4f);
+            // Illuminated power pill matching 3D render
+            g.setColour(accent.withAlpha(0.24f));
+            g.fillRoundedRectangle(bounds.expanded(1.5f), corner + 1.0f);
+            juce::ColourGradient pillGrad(accent.brighter(0.18f), bounds.getX(), bounds.getY(),
+                                          accent.darker(0.15f), bounds.getX(), bounds.getBottom(), false);
+            g.setGradientFill(pillGrad);
+            g.fillRoundedRectangle(bounds, corner);
+            g.setColour(juce::Colours::white.withAlpha(0.32f));
+            g.drawRoundedRectangle(bounds.reduced(0.5f), corner, 0.9f);
         }
-        g.setColour(enabled ? accent : juce::Colour(0xff4a5160));
-        g.fillEllipse(dotX - dotR, dotY - dotR, dotR * 2.0f, dotR * 2.0f);
+        else
+        {
+            g.setColour(juce::Colour(0xff12151a));
+            g.fillRoundedRectangle(bounds, corner);
+            g.setColour(juce::Colour(0xff383e4a));
+            g.drawRoundedRectangle(bounds, corner, 1.2f);
+        }
+
+        const float dotR = 4.2f;
+        const float dotX = enabled ? (bounds.getRight() - 10.5f) : (bounds.getX() + 10.5f);
+        const float dotY = bounds.getCentreY();
+
+        // Crisp power icon glyph inside pill
+        juce::Path pwrArc;
+        pwrArc.addCentredArc(dotX, dotY, dotR, dotR, 0.0f, 0.55f, juce::MathConstants<float>::twoPi - 0.55f, true);
+        g.setColour(enabled ? juce::Colour(0xff14161a) : juce::Colour(0xff6b7280));
+        g.strokePath(pwrArc, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.drawLine(dotX, dotY - dotR - 1.0f, dotX, dotY - 0.8f, 1.4f);
     }
 
 private:
@@ -544,11 +592,28 @@ public:
                                       : (i < 6) ? MergeColors::amberM02
                                                 : MergeColors::ledGreen;
 
-            g.setColour(dbL >= thresholdsDb[i] ? litCol : juce::Colour(0xff14171c));
-            g.fillEllipse(colL, cy - ledSize * 0.5f, ledSize, ledSize);
+            auto drawLed = [&](float lx, bool lit)
+            {
+                if (lit)
+                {
+                    g.setColour(litCol.withAlpha(0.28f));
+                    g.fillEllipse(lx - 2.2f, cy - ledSize * 0.5f - 2.2f, ledSize + 4.4f, ledSize + 4.4f);
+                    g.setColour(litCol);
+                    g.fillEllipse(lx, cy - ledSize * 0.5f, ledSize, ledSize);
+                    g.setColour(juce::Colours::white.withAlpha(0.55f));
+                    g.fillEllipse(lx + ledSize * 0.22f, cy - ledSize * 0.28f, ledSize * 0.34f, ledSize * 0.34f);
+                }
+                else
+                {
+                    g.setColour(juce::Colour(0xff12151a));
+                    g.fillEllipse(lx, cy - ledSize * 0.5f, ledSize, ledSize);
+                    g.setColour(juce::Colour(0xff2c313b));
+                    g.drawEllipse(lx, cy - ledSize * 0.5f, ledSize, ledSize, 0.7f);
+                }
+            };
 
-            g.setColour(dbR >= thresholdsDb[i] ? litCol : juce::Colour(0xff14171c));
-            g.fillEllipse(colR, cy - ledSize * 0.5f, ledSize, ledSize);
+            drawLed(colL, dbL >= thresholdsDb[i]);
+            drawLed(colR, dbR >= thresholdsDb[i]);
         }
     }
 

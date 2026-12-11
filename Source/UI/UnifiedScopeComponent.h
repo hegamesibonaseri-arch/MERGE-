@@ -256,8 +256,10 @@ public:
                 if (s == 0) pumpPath.startNewSubPath(px, py);
                 else        pumpPath.lineTo(px, py);
             }
+            g.setColour(MergeColors::magentaM03.withAlpha(alpha * 0.22f));
+            g.strokePath(pumpPath, juce::PathStrokeType(5.2f + 1.4f * w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour(MergeColors::magentaM03.withAlpha(alpha));
-            g.strokePath(pumpPath, juce::PathStrokeType(1.7f + 1.0f * w));
+            g.strokePath(pumpPath, juce::PathStrokeType(1.7f + 1.0f * w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
             if (haloPhaseM3 > 0.0f)
             {
@@ -288,8 +290,10 @@ public:
                 if (s == 0) timePath.startNewSubPath(px, py);
                 else        timePath.lineTo(px, py);
             }
+            g.setColour(MergeColors::cyanM01.withAlpha(alpha * 0.22f));
+            g.strokePath(timePath, juce::PathStrokeType(5.2f + 1.5f * w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour(MergeColors::cyanM01.withAlpha(alpha));
-            g.strokePath(timePath, juce::PathStrokeType(1.7f + 1.1f * w));
+            g.strokePath(timePath, juce::PathStrokeType(1.7f + 1.1f * w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
             const float cursorX = plotArea.getX() + latestFrame.m1CursorPhase * plotArea.getWidth();
             g.setColour(MergeColors::cyanM01.withAlpha(0.75f));
@@ -338,6 +342,11 @@ public:
 
                 juce::ColourGradient grad(srcCol.withAlpha(opacity), startX, y0,
                                           dstCol.withAlpha(opacity), endX, y1, false);
+                if (isMoving)
+                {
+                    g.setColour(dstCol.withAlpha(0.22f));
+                    g.strokePath(voicePath, juce::PathStrokeType(strokeW + 4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
                 g.setGradientFill(grad);
                 g.strokePath(voicePath, juce::PathStrokeType(strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
@@ -503,22 +512,30 @@ private:
                        42, 14, juce::Justification::centredLeft, false);
         }
 
-        juce::ColourGradient topVignette(juce::Colours::black.withAlpha(0.42f), 0.0f, glassArea.getY(),
-                                         juce::Colours::transparentBlack, 0.0f, glassArea.getY() + 14.0f, false);
+        juce::ColourGradient topVignette(juce::Colours::black.withAlpha(0.55f), 0.0f, glassArea.getY(),
+                                         juce::Colours::transparentBlack, 0.0f, glassArea.getY() + 20.0f, false);
         g.setGradientFill(topVignette);
         g.fillRoundedRectangle(glassArea, 6.0f);
 
+        juce::ColourGradient bottomVignette(juce::Colours::transparentBlack, 0.0f, glassArea.getBottom() - 14.0f,
+                                            juce::Colours::black.withAlpha(0.32f), 0.0f, glassArea.getBottom(), false);
+        g.setGradientFill(bottomVignette);
+        g.fillRoundedRectangle(glassArea, 6.0f);
+
         juce::Path sheen;
-        sheen.startNewSubPath(glassArea.getX(), glassArea.getY());
-        sheen.lineTo(glassArea.getX() + glassArea.getWidth() * 0.36f, glassArea.getY());
-        sheen.lineTo(glassArea.getX() + glassArea.getWidth() * 0.16f, glassArea.getBottom());
-        sheen.lineTo(glassArea.getX(), glassArea.getBottom());
+        sheen.startNewSubPath(glassArea.getX() + glassArea.getWidth() * 0.58f, glassArea.getY());
+        sheen.lineTo(glassArea.getRight(), glassArea.getY());
+        sheen.lineTo(glassArea.getRight(), glassArea.getY() + glassArea.getHeight() * 0.62f);
         sheen.closeSubPath();
-        g.setColour(juce::Colours::white.withAlpha(0.025f));
+        juce::ColourGradient sheenGrad(juce::Colours::white.withAlpha(0.055f), glassArea.getRight(), glassArea.getY(),
+                                       juce::Colours::transparentWhite, glassArea.getX() + glassArea.getWidth() * 0.65f, glassArea.getCentreY(), false);
+        g.setGradientFill(sheenGrad);
         g.fillPath(sheen);
 
-        g.setColour(juce::Colour(0xff30363d));
-        g.drawRoundedRectangle(glassArea, 6.0f, 1.5f);
+        g.setColour(juce::Colour(0xff07090d));
+        g.drawRoundedRectangle(glassArea.expanded(1.0f), 7.0f, 1.5f);
+        g.setColour(juce::Colour(0xff383f4a));
+        g.drawRoundedRectangle(glassArea, 6.0f, 1.4f);
     }
 
     juce::Rectangle<float> getPlotRect() const noexcept
