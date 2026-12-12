@@ -98,6 +98,12 @@ void MergeAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     hostBypassSmoothed.reset(safeRate, 0.005);
     hostBypassSmoothed.setCurrentAndTargetValue(pHostBypass->load() > 0.5f ? 1.0f : 0.0f);
 
+    activeChainOrder = juce::jlimit(0, 5, static_cast<int>(pChainOrder->load()));
+    pendingChainOrder = activeChainOrder;
+    orderFadePos = 1.0f;
+    orderFadeStep = 1.0f / static_cast<float>(std::max(16, static_cast<int>(std::round(0.003 * safeRate))));
+    orderFadingOut = false;
+
     loadMeasurer.reset(safeRate, maxPreparedBlockSize);
     telemetryIntervalSamples = std::max(64, static_cast<int>(std::round(safeRate / 120.0)));
     telemetrySampleCounter = 0;
@@ -358,10 +364,29 @@ void MergeAudioProcessor::processChunk(juce::AudioBuffer<float>& mainChunk,
     TelemetryFrame frame{};
     frame.waveformPeak = peakIn;
 
+    const int requestedOrder = juce::jlimit(0, 5, chainOrder);
+    pendingChainOrder = requestedOrder;
+    if (pendingChainOrder != activeChainOrder)
+    {
+        if (orderFadePos <= 0.0f)
+        {
+            activeChainOrder = pendingChainOrder;
+            orderFadingOut = false;
+        }
+        else
+        {
+            orderFadingOut = true;
+        }
+    }
+    else
+    {
+        orderFadingOut = false;
+    }
+
     static constexpr int permutations[6][3] = {
         {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}
     };
-    const auto& activeOrder = permutations[juce::jlimit(0, 5, chainOrder)];
+    const auto& activeOrder = permutations[activeChainOrder];
 
     int accumulatedLatencySamples = 0;
 
@@ -396,6 +421,23 @@ void MergeAudioProcessor::processChunk(juce::AudioBuffer<float>& mainChunk,
                                             m3SubDuck, m3TopDuck, m3SmoothMs,
                                             frame.m3GainReductionDb, frame.m3Phase, frame.extSidechainActive);
                 break;
+        }
+    }
+
+    // Click-free cosine micro-fade around serial chain permutation swaps (exact 24 ms PDC preserved)
+    if (orderFadingOut || orderFadePos < 1.0f)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            if (orderFadingOut)
+                orderFadePos = std::max(0.0f, orderFadePos - orderFadeStep);
+            else
+                orderFadePos = std::min(1.0f, orderFadePos + orderFadeStep);
+
+            const float gain = 0.5f * (1.0f - std::cos(orderFadePos * juce::MathConstants<float>::pi));
+            audioL[i] *= gain;
+            if (audioR != nullptr)
+                audioR[i] *= gain;
         }
     }
 

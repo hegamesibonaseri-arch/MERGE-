@@ -257,6 +257,13 @@
     </div>
   </div>
 
+  <div style="margin: 0 0 26px; text-align: center;">
+    <img src="MERGE_3D_Design.jpg" alt="MERGE 3-Module Hybrid FX Processor" style="width: 100%; border-radius: 10px; border: 1px solid #2e3440; box-shadow: 0 12px 32px rgba(0,0,0,0.55); display: block;">
+    <div style="margin-top: 8px; font-size: 11.5px; color: #9aa4b2;">
+      MERGE v1.0 &mdash; Brushed-aluminum studio chassis, recessed oscilloscope glass, 3D machined rotary knobs, illuminated power pills, and live stereo LED output metering.
+    </div>
+  </div>
+
   <div class="toc">
     <h2>Interactive Contents (Click Any Section to Jump)</h2>
     <div class="toc-grid">
@@ -313,7 +320,7 @@
       <tbody>
         <tr><td><strong>Drag Chain Pills (Header)</strong></td><td>Reorder <code>M01</code>, <code>M02</code>, and <code>M03</code> across all 6 serial permutations.</td></tr>
         <tr><td><strong>Click Workspace Tabs</strong></td><td>Switch the lower control deck between M01 (Cyan), M02 (Amber), and M03 (Magenta).</td></tr>
-        <tr><td><strong>Tab Power Toggles</strong></td><td>Bypass or enable each module independently with click-free crossfading.</td></tr>
+        <tr><td><strong>Tab Power Toggles</strong></td><td>Bypass or enable each module independently with click-free crossfading. Active modules display illuminated accent power pills with a crisp power glyph.</td></tr>
         <tr><td><strong>Drag Scope Nodes (M01 / M03)</strong></td><td>Edit custom time-offset (M01) or pump-ducking (M03) curves. Snaps to 1/16 grid; hold <code>Shift</code> or <code>Alt</code> for free movement; right-click while dragging to cancel.</td></tr>
         <tr><td><strong>Double-Click Scope (M01 / M03)</strong></td><td>Add a new spline node on the plot, or double-click an existing node to delete it (minimum 2 nodes per curve).</td></tr>
         <tr><td><strong>Double-Click Any Knob</strong></td><td>Reset the parameter to its default value.</td></tr>
@@ -478,10 +485,11 @@
       <li><strong>Channel Layouts:</strong> Mono &rarr; Mono, Stereo &rarr; Stereo, plus optional Mono/Stereo External Sidechain input.</li>
       <li><strong>Sample Rates:</strong> Verified from 44.1 kHz to 192 kHz across block sizes 1 to 4096 samples.</li>
       <li><strong>Real-Time Safety:</strong> Zero heap allocations, zero locks, and zero blocking calls in <code>processBlock()</code>; <code>ScopedNoDenormals</code> enabled; automatic NaN/Inf input sanitization and internal filter self-healing.</li>
-      <li><strong>Build Commands:</strong>
+      <li><strong>Build &amp; CI:</strong>
         <code>cmake -S . -B build -DCMAKE_BUILD_TYPE=Release</code> &rarr;
         <code>cmake --build build --config Release -j8</code> &rarr;
         <code>ctest --test-dir build --output-on-failure</code>
+        (automated on Windows &amp; macOS via <code>.github/workflows/build.yml</code>).
       </li>
     </ul>
   </section>

@@ -372,9 +372,12 @@ public:
                              + readCubicSafe(delR, static_cast<double>(writePos) - delayB, delayLineLength) * winB;
 
             const float m = mixSmoothed.getNextValue();
-            audioL[i] = dryL * (1.0f - m) + wetL * m;
+            // Smooth unity blend below 0.05 st eliminates subtle dual-tap comb filtering at rest
+            const float shiftBlend = juce::jlimit(0.0f, 1.0f, (std::abs(currentSemitoneShift) - 0.005f) / 0.045f);
+            const float effMix = m * shiftBlend;
+            audioL[i] = dryL * (1.0f - effMix) + wetL * effMix;
             if (audioR != nullptr)
-                audioR[i] = dryR * (1.0f - m) + wetR * m;
+                audioR[i] = dryR * (1.0f - effMix) + wetR * effMix;
 
             if (++writePos >= delayLineLength) writePos = 0;
             if (++dryWritePos >= dryDelayLength) dryWritePos = 0;
@@ -470,7 +473,18 @@ private:
                 if (yinCmndf[static_cast<size_t>(tau)] < kYinCmndfThreshold &&
                     yinCmndf[static_cast<size_t>(tau)] <= yinCmndf[static_cast<size_t>(tau + 1)])
                 {
-                    detectedPeriodSamples = static_cast<double>(tau * yinDecimFactor);
+                    // Parabolic interpolation around the CMNDF minimum for sub-sample pitch-period accuracy
+                    double refinedTau = static_cast<double>(tau);
+                    if (tau > yinMinTau && tau + 1 < yinMaxTau)
+                    {
+                        const double y0 = static_cast<double>(yinCmndf[static_cast<size_t>(tau - 1)]);
+                        const double y1 = static_cast<double>(yinCmndf[static_cast<size_t>(tau)]);
+                        const double y2 = static_cast<double>(yinCmndf[static_cast<size_t>(tau + 1)]);
+                        const double denom = y0 - 2.0 * y1 + y2;
+                        if (std::abs(denom) > 1.0e-12)
+                            refinedTau += std::clamp(0.5 * (y0 - y2) / denom, -0.5, 0.5);
+                    }
+                    detectedPeriodSamples = refinedTau * static_cast<double>(yinDecimFactor);
                     break;
                 }
             }

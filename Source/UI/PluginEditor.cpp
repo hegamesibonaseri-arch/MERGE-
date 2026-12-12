@@ -11,9 +11,6 @@ MergeAudioProcessorEditor::MergeAudioProcessorEditor(MergeAudioProcessor& p)
 {
     setOpaque(true);
     setLookAndFeel(&mergeLnf);
-    setSize(baseWidth, baseHeight);
-    setResizable(true, true);
-    setResizeLimits(980, 600, 1920, 1200);
 
     addAndMakeVisible(unifiedScope);
     addAndMakeVisible(outputMeter);
@@ -192,6 +189,9 @@ MergeAudioProcessorEditor::MergeAudioProcessorEditor(MergeAudioProcessor& p)
     updateAbButtonStyles();
 
     addMouseListener(this, true);
+    setResizable(true, true);
+    setResizeLimits(980, 600, 1920, 1200);
+    setSize(baseWidth, baseHeight);
     setActiveWorkspace(1);
     startTimerHz(60);
 }
@@ -397,9 +397,10 @@ void MergeAudioProcessorEditor::paint(juce::Graphics& g)
 
     const int latencyMs = juce::roundToInt((audioProcessor.getLatencySamples() / std::max(1.0, audioProcessor.getSampleRate())) * 1000.0);
     g.setColour(juce::Colour(0xff1c1f24));
-    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+    g.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::bold));
     g.drawText("PDC: " + juce::String(latencyMs) + " ms   |   CPU: " + juce::String(displayedCpuPct) + "%",
                295, static_cast<int>(footerArea.getY()), 190, 34, juce::Justification::centredLeft);
+    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
     g.drawText("UI SCALE:", static_cast<int>(footerArea.getRight() - 255.0f), static_cast<int>(footerArea.getY()), 65, 34, juce::Justification::centredRight);
 
     auto bodyArea = bounds.withTrimmedTop(60.0f).withTrimmedBottom(34.0f);
@@ -493,10 +494,10 @@ void MergeAudioProcessorEditor::resized()
     {
         const int halfW = (area2x2.getWidth() - 6) / 2;
         const int halfH = (area2x2.getHeight() - 6) / 2;
-        thumbs[0]->setBounds(area2x2.getX(), area2x2.getY(), halfW, halfH);
-        thumbs[1]->setBounds(area2x2.getX() + halfW + 6, area2x2.getY(), halfW, halfH);
-        thumbs[2]->setBounds(area2x2.getX(), area2x2.getY() + halfH + 6, halfW, halfH);
-        thumbs[3]->setBounds(area2x2.getX() + halfW + 6, area2x2.getY() + halfH + 6, halfW, halfH);
+        if (thumbs[0] != nullptr) thumbs[0]->setBounds(area2x2.getX(), area2x2.getY(), halfW, halfH);
+        if (thumbs[1] != nullptr) thumbs[1]->setBounds(area2x2.getX() + halfW + 6, area2x2.getY(), halfW, halfH);
+        if (thumbs[2] != nullptr) thumbs[2]->setBounds(area2x2.getX(), area2x2.getY() + halfH + 6, halfW, halfH);
+        if (thumbs[3] != nullptr) thumbs[3]->setBounds(area2x2.getX() + halfW + 6, area2x2.getY() + halfH + 6, halfW, halfH);
     };
 
     if (activeModuleTab == 0)

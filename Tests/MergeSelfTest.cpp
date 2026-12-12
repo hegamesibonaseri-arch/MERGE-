@@ -364,6 +364,53 @@ static void testEngines()
     }
 }
 
+static void testAll6PermutationsPdc()
+{
+    std::printf("[all 6 chain permutations: exact 24 ms impulse PDC]\n");
+    for (int order = 0; order < 6; ++order)
+    {
+        MergeAudioProcessor p;
+        setParam(p, MergeParams::chainOrderId, static_cast<float>(order));
+        setParam(p, MergeParams::limiterOnId, 0.0f);
+        setParam(p, MergeParams::m1BypassId, 1.0f);
+        setParam(p, MergeParams::m2BypassId, 1.0f);
+        setParam(p, MergeParams::m3BypassId, 1.0f);
+        prepare(p, 48000.0, 256);
+
+        std::vector<float> impulse(4096, 0.0f);
+        impulse[512] = 0.8f;
+        const auto out = render(p, impulse, 256);
+
+        int peakIdx = -1;
+        float peakVal = 0.0f;
+        for (int i = 0; i < static_cast<int>(out.size()); ++i)
+        {
+            if (std::abs(out[static_cast<size_t>(i)]) > peakVal)
+            {
+                peakVal = std::abs(out[static_cast<size_t>(i)]);
+                peakIdx = i;
+            }
+        }
+        const int expected = 512 + p.getLatencySamples();
+        CHECK(peakIdx == expected && std::abs(peakVal - 0.8f) < 1.0e-5f, "exact 24 ms impulse alignment");
+    }
+}
+
+static void testEditorSmoke()
+{
+    std::printf("[editor create/resize/destroy smoke test]\n");
+    MergeAudioProcessor p;
+    prepare(p, 48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());
+    CHECK(ed != nullptr, "createEditor() returns valid editor");
+    if (ed != nullptr)
+    {
+        ed->setSize(1280, 760);
+        ed->resized();
+        CHECK(ed->getWidth() == 1280 && ed->getHeight() == 760, "editor resized cleanly");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -375,6 +422,8 @@ int main()
     testStateRoundTrip();
     testNanRecovery();
     testEngines();
+    testAll6PermutationsPdc();
+    testEditorSmoke();
     testSweep();
 
     std::printf("\n%d checks, %d failures\n", checks, failures);

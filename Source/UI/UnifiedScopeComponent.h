@@ -409,7 +409,7 @@ public:
                 g.setColour(col);
                 g.drawRoundedRectangle(tipBox, 4.0f, 1.0f);
                 g.setColour(juce::Colours::white);
-                g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+                g.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::bold));
                 g.drawText(tip, tipBox.toNearestInt(), juce::Justification::centred, false);
             }
         }
@@ -430,7 +430,7 @@ public:
             g.drawRoundedRectangle(pillRect, 4.0f, 1.0f);
 
             g.setColour(col.brighter(0.25f));
-            g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::bold));
             g.drawFittedText(text, pillRect.toNearestInt().reduced(8, 0), juce::Justification::centredLeft, 1);
         };
 

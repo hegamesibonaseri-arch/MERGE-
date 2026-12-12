@@ -26,6 +26,7 @@ public:
 
         fastCoeff = std::exp(-1.0f / static_cast<float>(0.002 * sampleRate));
         slowCoeff = std::exp(-1.0f / static_cast<float>(0.040 * sampleRate));
+        lutSmoothCoeff = std::exp(-1.0 / std::max(1.0, 0.003 * sampleRate));
         auto dcCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 5.0);
         dcL.coefficients = dcCoeffs;
         dcR.coefficients = dcCoeffs;
@@ -46,6 +47,7 @@ public:
         crossfadeTotalSamples = 1;
         oldReadOffsetSamples = 0.0;
         previousReadOffsetSamples = 0.0;
+        smoothedLutOffsetSamples = 0.0;
         prevExternalSustain = false;
     }
 
@@ -240,7 +242,13 @@ public:
                 ? static_cast<double>(curveLut->sampleAudio(0, localPhase)) * 0.5
                 : evaluateTimeOffset(localPhase, patternIndex);
 
-            const double targetOffsetSamples = std::clamp(normOffset * cycleSamples, 0.0, static_cast<double>(maxBufferSamples - 8));
+            const double rawTargetOffset = std::clamp(normOffset * cycleSamples, 0.0, static_cast<double>(maxBufferSamples - 8));
+            // Smooth custom-spline offsets (3 ms one-pole) to prevent zipper noise during live node drags
+            if (useCustomLut)
+                smoothedLutOffsetSamples = lutSmoothCoeff * smoothedLutOffsetSamples + (1.0 - lutSmoothCoeff) * rawTargetOffset;
+            else
+                smoothedLutOffsetSamples = rawTargetOffset;
+            const double targetOffsetSamples = smoothedLutOffsetSamples;
 
             // Start a de-click crossfade only on genuine discontinuities, and never while one is running.
             if (crossfadeSamplesRemaining == 0 && std::abs(targetOffsetSamples - previousReadOffsetSamples) > jumpThreshold)
@@ -303,6 +311,8 @@ private:
     int crossfadeTotalSamples = 1;
     double oldReadOffsetSamples = 0.0;
     double previousReadOffsetSamples = 0.0;
+    double smoothedLutOffsetSamples = 0.0;
+    double lutSmoothCoeff = 0.99;
 
     bool prevExternalSustain = false;
 

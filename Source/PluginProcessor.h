@@ -142,6 +142,12 @@ private:
     juce::SmoothedValue<float> hostBypassSmoothed;
     bool limiterWasActive = false;
 
+    int activeChainOrder = 0;
+    int pendingChainOrder = 0;
+    float orderFadePos = 1.0f;
+    float orderFadeStep = 0.007f;
+    bool orderFadingOut = false;
+
     bool lastSustainTriggered = false;
 
     // custom curves / presets / A-B / undo (message-thread state)

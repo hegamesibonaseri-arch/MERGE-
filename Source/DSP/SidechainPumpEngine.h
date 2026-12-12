@@ -235,7 +235,8 @@ public:
 private:
     void updateGainCoeff(float smoothingMs) noexcept
     {
-        const double smoothSec = std::max(0.0002, static_cast<double>(smoothingMs) * 0.001);
+        // Minimum 0.35 ms floor guarantees zero zipper noise on live spline drags even at 0 ms
+        const double smoothSec = std::max(0.00035, static_cast<double>(smoothingMs) * 0.001);
         // time constant of one third of the smoothing time, so ~95% is reached within it
         gainCoeff = std::exp(-1.0f / static_cast<float>(std::max(1.0, (smoothSec / 3.0) * sampleRate)));
     }
