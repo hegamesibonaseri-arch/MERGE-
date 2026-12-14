@@ -1,29 +1,18 @@
-# MERGE — 3-Module Hybrid FX Processor (VST3 • AU • CLAP • Standalone)
+# MERGE v2.0 — 3-Module Hybrid FX Processor (Time • Pitch • Pump)
 
-**MERGE** is a C++20 / JUCE 8 real-time multi-effect workstation combining:
-- **Module 01 (`TIME & GATE`):** 24-second circular ring buffer (up to 4 bars at 40 BPM) with host-sync / transient / MIDI-note / sustain-link triggers and cosine anti-click crossfading.
-- **Module 02 (`CHORD-SWAY PITCH`):** Sustain-triggered harmonic voice-leading pitch sway with MIDI chord following, decimated YIN pitch-period tracking (mono mode) and an anti-imaging SVF filter.
-- **Module 03 (`SIDECHAIN PUMP`):** Sample-accurate rhythmic ducking with an optional 24 dB/oct Linkwitz-Riley "Sub-Safe" crossover (80/120/160 Hz), 0–5 ms gain smoothing (anti-click; this is smoothing, not look-ahead) and external sidechain (`EXT SC IN`) triggering.
+**Bespoke Audio** | C++20 / JUCE 8.0.12 | Formats: VST3, AU (`aumf`), CLAP 1.2.10, Standalone
 
-## Latency & bypass
-
-The plugin always reports a **constant 24 ms of latency** (`getLatencySamples()`), independent of the Poly/Mono setting. Host bypass (`Bypass` parameter / `processBlockBypassed`) outputs the input delayed by exactly that amount, so toggling bypass never shifts the track in time. With Master Mix at 0 % or all three modules bypassed (limiter off) the output is a bit-exact delayed copy of the input.
-
-## State
-
-Parameters **and** custom curve nodes are saved with the project (`stateVersion` 2). Older states without curve data still load. Undo/Redo and A/B are UI-level snapshots and never record host automation.
+## Key v2.0 Industrial Upgrades
+- **Constant 24.0 ms PDC Partitioning:** 20.0 ms M02 Pitch Engine + 4.0 ms ITU-R BS.1770-4/-5 4x Polyphase True-Peak Lookahead Limiter across 44.1 kHz–192 kHz.
+- **M01 Time & Gate (Cyan):** 24-second circular ring buffer with 16-tap/32-tap Polyphase Kaiser-Windowed Sinc interpolation, speed-adaptive Cytomic ZDF anti-aliasing, cosine De-Click crossfader, and 4 trigger modes (`Host Sync`, `Transient`, `MIDI Trig`, `M02 Sustain Link`).
+- **M02 Chord-Sway Pitch (Amber):** Mid-Linked WSOLA pitch shifter bounded strictly to 20.0 ms latency, decimated YIN Mono tracking, dual-envelope sustain detector, MIDI Follow, and 4 contours.
+- **M03 Sidechain Pump (Magenta):** Zero-latency Dynamic Phase Dual-Cascaded ZDF Low-Shelf crossover (eliminates LR4 parallel-mix notches and transient overshoot) with mono/stereo `EXT SC IN`.
+- **6-Permutation Click-Free Router & 60 Hz VBlank Scope:** 8 ms equal-power routing crossfade, lock-free SPSC telemetry queue, `VBlankAttachment` oscilloscope, interactive 1/16-snapped spline node editor, A/B compare, 32-step UI Undo/Redo, and `stateVersion 2/3` recall.
 
 ## Build & Validation
-
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j8
-
-# headless DSP / state self-tests (also registered with CTest)
 ctest --test-dir build -C Release --output-on-failure
-
-# QA validation across sample rates and block sizes
-pluginval --strictness-level 5 --validate-in-process build/MERGE_artefacts/Release/VST3/MERGE.vst3
+pluginval --strictness-level 5 --validate build/MERGE_artefacts/Release/VST3/MERGE.vst3
 ```
-
-CMake options: `MERGE_BUILD_CLAP` (default ON), `MERGE_COPY_PLUGIN_AFTER_BUILD` (default OFF, needs admin on Windows), `MERGE_BUILD_TESTS` (default ON).
