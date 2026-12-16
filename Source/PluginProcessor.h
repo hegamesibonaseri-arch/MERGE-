@@ -1,167 +1,102 @@
 #pragma once
+
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_dsp/juce_dsp.h>
-#include "DSP/Parameters.h"
-#include "DSP/LockFreeTelemetry.h"
-#include "DSP/FactoryPresets.h"
-#include "DSP/TimeGateEngine.h"
-#include "DSP/ChordSwayEngine.h"
-#include "DSP/SidechainPumpEngine.h"
-#include <atomic>
+#include "DSP/MergeEngine.h"
+#include <array>
 #include <vector>
+#include <deque>
+#include <algorithm>
+
+struct SplineNode
+{
+    float x = 0.0f;       // 0.0 .. 1.0
+    float y = 0.0f;       // 0.0 .. 1.0
+    float tension = 0.0f; // -2.0 .. +2.0 (0 = linear)
+};
 
 class MergeAudioProcessor : public juce::AudioProcessor
 {
 public:
+    static constexpr int kCurrentStateVersion = 3;
+    static constexpr size_t kMaxUndoSteps = 32;
+
     MergeAudioProcessor();
     ~MergeAudioProcessor() override = default;
 
+    //==============================================================================
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override;
+    void releaseResources() override {}
+
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
-    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    juce::AudioProcessorParameter* getBypassParameter() const override;
 
-    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+    void processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override;
+    void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
+    //==============================================================================
+    // Processor-owned spline editing (Message Thread -> Lock-Free Audio LUT)
+    void setM01SplineNodes(const std::vector<SplineNode>& nodes, bool recordUndo = true);
+    void setM03SplineNodes(const std::vector<SplineNode>& nodes, bool recordUndo = true);
 
-    const juce::String getName() const override { return JucePlugin_Name; }
+    const std::vector<SplineNode>& getM01SplineNodes() const noexcept { return m01Nodes; }
+    const std::vector<SplineNode>& getM03SplineNodes() const noexcept { return m03Nodes; }
+
+    //==============================================================================
+    // State Recall (Backward compatible with stateVersion 2 and v2.0 stateVersion 3)
+    void getStateInformation(juce::MemoryBlock& destData) override;
+    void setStateInformation(const void* data, int sizeInBytes) override;
+
+    //==============================================================================
+    // A/B Compare & 32-Step Bounded UI Undo/Redo (Never pollutes DAW automation)
+    void toggleAB();
+    bool isSlotBActive() const noexcept { return slotBActive; }
+    void pushUndoSnapshot();
+    void undoUI();
+    void redoUI();
+
+    merge::dsp::MergeEngine& getEngine() noexcept { return engine; }
+    juce::AudioProcessorValueTreeState& getApvts() noexcept { return apvts; }
+
+    //==============================================================================
+    const juce::String getName() const override { return "MERGE"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override;
+    double getTailLengthSeconds() const override { return 0.024; }
 
-    int getNumPrograms() override;
-    int getCurrentProgram() override { return currentPresetIndex.load(); }
+    int getNumPrograms() override { return 12; }
+    int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram(int index) override;
     const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String&) override {}
 
-    void getStateInformation(juce::MemoryBlock& destData) override;
-    void setStateInformation(const void* data, int sizeInBytes) override;
-
-    // ----- custom curve (spline) state, owned here so it is saved with the project -----
-    std::vector<ScopeSplineNode> getSplineNodes() const;
-    void commitSplineEdit(const std::vector<ScopeSplineNode>& nodes, int moduleIndex);
-    void resetCustomCurves();
-
-    // ----- editor helpers (message thread only) -----
-    void pushUndoSnapshot();
-    bool undo();
-    bool redo();
-    void switchAB(int target);
-    int getActiveAB() const noexcept { return abActive; }
-    uint32_t getStateRevision() const noexcept { return stateRevision.load(std::memory_order_acquire); }
-
-    int getFixedLatencySamples() const noexcept { return fixedLatencySamples; }
-
-    juce::AudioProcessorValueTreeState apvts;
-    LockFreeTelemetryBuffer telemetryBuffer;
-    DoubleBufferedCurveLut customCurveLut;
+    bool hasEditor() const override { return true; }
+    juce::AudioProcessorEditor* createEditor() override;
 
 private:
-    void processInternal(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, bool forceBypass);
+    static std::array<float, 512> rasterizeSpline(const std::vector<SplineNode>& nodes) noexcept;
+    static void writeSplineToXml(juce::XmlElement& parent, const juce::String& tag, const std::vector<SplineNode>& nodes);
+    static void readSplineFromXml(const juce::XmlElement& parent, const juce::String& tag, std::vector<SplineNode>& nodes);
+    void initDefaultSplines();
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void cacheAtomicPointers();
 
-    void processChunk(juce::AudioBuffer<float>& mainChunk,
-                      const juce::AudioBuffer<float>* scChunk,
-                      const juce::MidiBuffer& midiMessages,
-                      int midiStartSample,
-                      double bpm,
-                      double beatsPerBar,
-                      double chunkPpq,
-                      double beatsPerSample,
-                      bool isPlaying,
-                      bool forceBypass) noexcept;
+    merge::dsp::MergeEngine engine;
+    juce::AudioProcessorValueTreeState apvts;
 
-    void resetDspState() noexcept;
-    void applyStateBlock(const juce::MemoryBlock& block);
-    juce::MemoryBlock captureState();
+    std::vector<SplineNode> m01Nodes, m03Nodes;
+    std::deque<juce::MemoryBlock> undoStack;
+    int undoIndex = -1;
+    int currentProgram = 0;
 
-    juce::AudioProcessorParameter* bypassParam = nullptr;
-    std::atomic<float>* pHostBypass  = nullptr;
+    juce::MemoryBlock abSlotState[2];
+    bool slotBActive = false;
 
-    std::atomic<float>* pInputTrim   = nullptr;
-    std::atomic<float>* pMasterMix   = nullptr;
-    std::atomic<float>* pCeiling     = nullptr;
-    std::atomic<float>* pLimiterOn   = nullptr;
-    std::atomic<float>* pChainOrder  = nullptr;
-
-    std::atomic<float>* pM1Bypass    = nullptr;
-    std::atomic<float>* pM1Sens      = nullptr;
-    std::atomic<float>* pM1Mix       = nullptr;
-    std::atomic<float>* pM1Thresh    = nullptr;
-    std::atomic<float>* pM1Grid      = nullptr;
-    std::atomic<float>* pM1Declick   = nullptr;
-    std::atomic<float>* pM1TrigMode  = nullptr;
-    std::atomic<float>* pM1Pattern   = nullptr;
-
-    std::atomic<float>* pM2Bypass    = nullptr;
-    std::atomic<float>* pM2Sens      = nullptr;
-    std::atomic<float>* pM2Mix       = nullptr;
-    std::atomic<float>* pM2Key       = nullptr;
-    std::atomic<float>* pM2Scale     = nullptr;
-    std::atomic<float>* pM2MidiFollow= nullptr;
-    std::atomic<float>* pM2Contour   = nullptr;
-    std::atomic<float>* pM2GlideMs   = nullptr;
-    std::atomic<float>* pM2PolyMode  = nullptr;
-
-    std::atomic<float>* pM3Bypass    = nullptr;
-    std::atomic<float>* pM3Sens      = nullptr;
-    std::atomic<float>* pM3Mix       = nullptr;
-    std::atomic<float>* pM3Rate      = nullptr;
-    std::atomic<float>* pM3SubSafe   = nullptr;
-    std::atomic<float>* pM3SubDuck   = nullptr;
-    std::atomic<float>* pM3TopDuck   = nullptr;
-    std::atomic<float>* pM3Lookahead = nullptr;
-
-    TimeGateEngine timeGateEngine;
-    ChordSwayEngine chordSwayEngine;
-    SidechainPumpEngine sidechainPumpEngine;
-
-    juce::dsp::Limiter<float> safetyLimiter;
-
-    juce::AudioBuffer<float> masterDryDelayLine;
-    juce::AudioBuffer<float> alignedDryChunk; // ch0/1 raw aligned dry
-    juce::AudioBuffer<float> preLimiterChunk;
-    int dryDelayLength = 0;
-    int dryDelayWritePos = 0;
-    int maxPreparedBlockSize = 1024;
-    int fixedLatencySamples = 0;
-    std::atomic<bool> isPrepared{ false };
-
-    juce::AudioProcessLoadMeasurer loadMeasurer;
-    int telemetrySampleCounter = 0;
-    int telemetryIntervalSamples = 400;
-    float accumPeakIn = 0.0f, accumOutL = 0.0f, accumOutR = 0.0f;
-
-    juce::SmoothedValue<float> inputGainSmoothed;
-    juce::SmoothedValue<float> masterMixSmoothed;
-    juce::SmoothedValue<float> limiterMixSmoothed;
-    juce::SmoothedValue<float> hostBypassSmoothed;
-    bool limiterWasActive = false;
-
-    int activeChainOrder = 0;
-    int pendingChainOrder = 0;
-    float orderFadePos = 1.0f;
-    float orderFadeStep = 0.007f;
-    bool orderFadingOut = false;
-
-    bool lastSustainTriggered = false;
-
-    // custom curves / presets / A-B / undo (message-thread state)
-    juce::CriticalSection splineLock;
-    std::vector<ScopeSplineNode> splineNodes = defaultSplineNodes();
-    std::atomic<int> currentPresetIndex{ 0 };
-    std::atomic<uint32_t> stateRevision{ 0 };
-
-    juce::MemoryBlock abSnapshot[2];
-    bool abValid[2] = { false, false };
-    int abActive = 0;
-
-    std::vector<juce::MemoryBlock> undoStack, redoStack;
-    static constexpr size_t maxUndoDepth = 32;
+    std::atomic<float> *pMasterBypass = nullptr, *pRouting = nullptr, *pInputTrim = nullptr,
+                       *pMasterMix = nullptr, *pCeiling = nullptr, *pLimiterOn = nullptr,
+                       *pM01Bypass = nullptr, *pM01Mix = nullptr, *pM01Sens = nullptr,
+                       *pM02Bypass = nullptr, *pM02Mix = nullptr, *pM02Sens = nullptr, *pM02Poly = nullptr,
+                       *pM03Bypass = nullptr, *pM03Mix = nullptr, *pM03Sens = nullptr,
+                       *pM03SubDuck = nullptr, *pM03TopDuck = nullptr, *pM03Crossover = nullptr, *pM03ExtSc = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MergeAudioProcessor)
 };
