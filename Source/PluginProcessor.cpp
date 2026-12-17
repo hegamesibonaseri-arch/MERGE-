@@ -359,7 +359,7 @@ void MergeAudioProcessor::cacheAtomicPointers()
     pM03ExtSc     = apvts.getRawParameterValue("m03_ext_sc");
 }
 
-#if !JUCE_STANDALONE_APPLICATION
+#if !MERGE_UNIT_TESTS
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new MergeAudioProcessor();
