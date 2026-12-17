@@ -238,7 +238,6 @@ public:
 
         fastRelCoeff = static_cast<float>(std::exp(-1.0 / (0.015 * sampleRate)));
         slowRelCoeff = static_cast<float>(std::exp(-1.0 / (0.150 * sampleRate)));
-        attackStepCoeff = 1.0f / static_cast<float>(lookaheadSamples);
 
         reset();
     }
@@ -250,6 +249,7 @@ public:
         delayWritePos = 0;
         minQueue.reset();
         tpDetector.reset();
+        outTpDetector.reset();
         smoothedGrDb = 0.0f;
         slowHoldGrDb = 0.0f;
     }
@@ -304,9 +304,8 @@ public:
 
             if (targetGrDb < smoothedGrDb)
             {
-                smoothedGrDb = std::max(targetGrDb, smoothedGrDb + (targetGrDb - smoothedGrDb) * attackStepCoeff * 4.0f);
-                if (smoothedGrDb < targetGrDb)
-                    smoothedGrDb = targetGrDb;
+                smoothedGrDb = targetGrDb;
+                slowHoldGrDb = std::min(slowHoldGrDb, targetGrDb);
             }
             else
             {
@@ -321,8 +320,9 @@ public:
                 if (isStereo)
                     buffer.setSample(1, i, delR);
 
+                const float outTpLin = outTpDetector.processSampleStereo(delL, delR, isStereo);
                 maxSamplePeak = std::max(maxSamplePeak, std::max(std::abs(delL), std::abs(delR)));
-                maxTpPeak = std::max(maxTpPeak, tpLin);
+                maxTpPeak = std::max(maxTpPeak, outTpLin);
                 continue;
             }
 
@@ -334,9 +334,10 @@ public:
             if (isStereo)
                 buffer.setSample(1, i, outR);
 
+            const float outTpLin = outTpDetector.processSampleStereo(outL, outR, isStereo);
             maxGrDb = std::min(maxGrDb, smoothedGrDb);
             maxSamplePeak = std::max(maxSamplePeak, std::max(std::abs(outL), std::abs(outR)));
-            maxTpPeak = std::max(maxTpPeak, std::min(tpLin * gainLin, ceilLin));
+            maxTpPeak = std::max(maxTpPeak, outTpLin);
         }
 
         outTelemetry.gainReductionDb = maxGrDb;
@@ -354,11 +355,11 @@ private:
     std::array<std::vector<float>, 2> delayLine;
     FixedMonotonicMinQueue minQueue;
     PolyphaseTruePeakDetector tpDetector;
+    PolyphaseTruePeakDetector outTpDetector;
     juce::LinearSmoothedValue<float> ceilingRamp;
 
     float fastRelCoeff = 0.998f;
     float slowRelCoeff = 0.9998f;
-    float attackStepCoeff = 0.005f;
     float smoothedGrDb = 0.0f;
     float slowHoldGrDb = 0.0f;
 };
