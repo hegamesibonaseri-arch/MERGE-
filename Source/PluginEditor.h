@@ -1,8 +1,8 @@
 #pragma once
 
-#include <JuceHeader.h>
-#include "PluginProcessor.h"
-#include "UI/MergeLookAndFeel.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_gui_extra/juce_gui_extra.h>
 #include "UI/ChainPillBar.h"
 #include "UI/InteractiveScopeComponent.h"
 #include <array>
