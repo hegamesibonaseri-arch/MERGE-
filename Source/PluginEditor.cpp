@@ -1,221 +1,68 @@
-#include "PluginEditor.h"
-
-MergeAudioProcessorEditor::MergeAudioProcessorEditor(MergeAudioProcessor& p)
-    : AudioProcessorEditor(&p),
-      processor(p),
-      chainBar(p),
-      scope(p)
+scope.onTelemetryUpdate = [this](const merge::dsp::ScopeTelemetryFrame& f)
 {
-    setLookAndFeel(&lnf);
-    setResizable(true, true);
-    setResizeLimits(880, 540, 1760, 1080);
-    setSize(1020, 620);
+    midiActiveLed = f.midiInActive;
+    extScActiveLed = f.extScActive;
 
-    const juce::Colour cyan(0xff00e5ff), amber(0xffffb300), magenta(0xffff3b9a), gold(0xffd4af37);
-
-    // Header Controls
-    for (int i = 0; i < processor.getNumPrograms(); ++i)
-        presetBox.addItem(processor.getProgramName(i), i + 1);
-    presetBox.setSelectedId(processor.getCurrentProgram() + 1, juce::dontSendNotification);
-    presetBox.onChange = [this]
-    {
-        processor.setCurrentProgram(presetBox.getSelectedId() - 1);
-        chainBar.syncFromProcessor();
-        scope.repaint();
-    };
-    addAndMakeVisible(presetBox);
-
-    addAndMakeVisible(undoBtn);
-    addAndMakeVisible(redoBtn);
-    addAndMakeVisible(abBtn);
-    addAndMakeVisible(chainBar);
-
-    undoBtn.onClick = [this] { processor.undoUI(); chainBar.syncFromProcessor(); scope.repaint(); };
-    redoBtn.onClick = [this] { processor.redoUI(); chainBar.syncFromProcessor(); scope.repaint(); };
-    abBtn.onClick   = [this]
-    {
-        processor.toggleAB();
-        abBtn.setButtonText(processor.isSlotBActive() ? "B / A" : "A / B");
-        chainBar.syncFromProcessor();
-        scope.repaint();
-    };
-
-    // Interactive Scope + Footer & LED Meter Telemetry Hook
-    addAndMakeVisible(scope);
-    scope.onTelemetryUpdate = [this](const merge::dsp::ScopeTelemetryFrame& f)
-    {
-        midiActiveLed = f.midiInActive;
-        extScActiveLed = f.extScActive;
+    constexpr float kDecayDbPerFrame = 1.6f; // ~96 dB/s smooth fall at 60 Hz
+    if (f.outputPeakDb >= outputPeakDb)
         outputPeakDb = f.outputPeakDb;
-        repaint(0, getHeight() - 32, getWidth(), 32);
-        repaint(ledMeterBounds);
-    };
+    else
+        outputPeakDb = std::max(-60.0f, outputPeakDb - kDecayDbPerFrame);
 
-    // Contextual Tabs + Independent Illuminated Power Pills
-    for (auto* b : { &tabM01, &tabM02, &tabM03 })
-        addAndMakeVisible(b);
-    tabM01.onClick = [this] { selectTab(0); };
-    tabM02.onClick = [this] { selectTab(1); };
-    tabM03.onClick = [this] { selectTab(2); };
+    repaint(0, getHeight() - 32, getWidth(), 32);
+    repaint(ledMeterBounds);
+};
 
-    configurePowerPill(pwrM01, cyan);
-    configurePowerPill(pwrM02, amber);
-    configurePowerPill(pwrM03, magenta);
+void MergeAudioProcessorEditor::drawStereoLedMeter(juce::Graphics& g,
+                                                 juce::Rectangle<float> bounds) const
+{
+    if (bounds.isEmpty())
+        return;
 
-    // M01 Controls
-    configureKnob(m01Sens,    lblM01Sens,    "SENSITIVITY", cyan, 0.5);
-    configureKnob(m01Mix,     lblM01Mix,     "MIX",         cyan, 1.0);
-    configureKnob(m01Thresh,  lblM01Thresh,  "THRESHOLD",   cyan, -24.0);
-    configureKnob(m01DeClick, lblM01DeClick, "DE-CLICK",    cyan, 4.0);
+    constexpr int numSegments = 12;
+    constexpr float minDb = -60.0f;
+    constexpr float maxDb = 0.0f;
 
-    m01GridBox.addItemList({ "1/2 Bar", "1 Bar", "2 Bars", "4 Bars" }, 1);
-    m01TrigBox.addItemList({ "Host Sync", "Transient", "MIDI Trig", "M02 Sustain" }, 1);
-    m01PatternBox.addItemList({ "Half-Speed", "Stutter 1/16", "Tape-Stop", "Reverse", "Custom Spline" }, 1);
-    for (auto* c : { &m01GridBox, &m01TrigBox, &m01PatternBox })
-        addChildComponent(c);
-    addChildComponent(m01HqBtn);
+    const float normLevel = std::clamp((outputPeakDb - minDb) / (maxDb - minDb), 0.0f, 1.0f);
+    const int litSegments = static_cast<int>(std::ceil(normLevel * static_cast<float>(numSegments)));
 
-    // M02 Controls
-    configureKnob(m02Sens,  lblM02Sens,  "SENSITIVITY",  amber, 0.6);
-    configureKnob(m02Mix,   lblM02Mix,   "HARMONIC MIX", amber, 0.5);
-    configureKnob(m02Glide, lblM02Glide, "GLIDE SPEED",  amber, 250.0);
+    // Dark recessed meter housing
+    g.setColour(juce::Colour(0xff101114));
+    g.fillRoundedRectangle(bounds, 4.0f);
+    g.setColour(juce::Colour(0xff2e3440));
+    g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
 
-    m02KeyBox.addItemList({ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }, 1);
-    m02ScaleBox.addItemList({ "Major", "Minor", "Dorian", "Pentatonic" }, 1);
-    addChildComponent(m02KeyBox);
-    addChildComponent(m02ScaleBox);
-    addChildComponent(m02MidiFollowBtn);
-    addChildComponent(m02PolyBtn);
+    const auto inner = bounds.reduced(3.0f, 4.0f);
+    const float gap = 2.0f;
+    const float segHeight = std::max(2.0f, (inner.getHeight() - gap * (numSegments - 1)) / numSegments);
+    const float halfGap = 2.0f;
+    const float channelWidth = std::max(4.0f, (inner.getWidth() - halfGap) * 0.5f);
 
-    for (size_t i = 0; i < m02ContourBtns.size(); ++i)
+    for (int ch = 0; ch < 2; ++ch)
     {
-        addChildComponent(m02ContourBtns[i]);
-        m02ContourBtns[i].onClick = [this, i]
+        const float chX = inner.getX() + static_cast<float>(ch) * (channelWidth + halfGap);
+
+        for (int s = 0; s < numSegments; ++s)
         {
-            if (attM02Contour != nullptr)
-                attM02Contour->setValueAsCompleteGesture(static_cast<float>(i));
-        };
-    }
+            // Bottom segment is index 0; top segment is numSegments - 1
+            const float segY = inner.getBottom() - static_cast<float>(s + 1) * segHeight - static_cast<float>(s) * gap;
+            const juce::Rectangle<float> segRect(chX, segY, channelWidth, segHeight);
 
-    // M03 Controls
-    configureKnob(m03Sens,    lblM03Sens,    "SENSITIVITY", magenta, 0.8);
-    configureKnob(m03Mix,     lblM03Mix,     "MIX",         magenta, 1.0);
-    configureKnob(m03SubDuck, lblM03SubDuck, "SUB DUCK",    magenta, 0.25);
-    configureKnob(m03TopDuck, lblM03TopDuck, "TOP DUCK",    magenta, 1.0);
-    configureKnob(m03Smooth,  lblM03Smooth,  "SMOOTHING",   magenta, 2.0);
+            juce::Colour activeCol;
+            if (s >= 10)
+                activeCol = juce::Colour(0xffff3b5c); // Top zone: peak / clipping warning
+            else if (s >= 7)
+                activeCol = juce::Colour(0xfff5c842); // Upper-mid zone: warm gold/amber
+            else
+                activeCol = juce::Colour(0xff22c55e); // Lower/nominal zone: clean headroom
 
-    m03RateBox.addItemList({ "1/2 Beat", "1/4 Beat", "1/8 Beat", "1/16 Beat" }, 1);
-    m03CrossoverBox.addItemList({ "Sub-Safe: OFF", "Sub-Safe: 80 Hz", "Sub-Safe: 120 Hz", "Sub-Safe: 160 Hz" }, 1);
-    addChildComponent(m03RateBox);
-    addChildComponent(m03CrossoverBox);
-    addChildComponent(m03ExtScBtn);
-
-    // Master Strip
-    configureKnob(inputTrimKnob, lblTrim,      "INPUT TRIM", gold,  0.0);
-    configureKnob(masterMixKnob, lblMasterMix, "MASTER MIX", cyan,  1.0);
-    configureKnob(ceilingKnob,   lblCeiling,   "CEILING",    amber, -0.3);
-    for (auto* c : { static_cast<juce::Component*>(&inputTrimKnob), static_cast<juce::Component*>(&lblTrim),
-                     static_cast<juce::Component*>(&masterMixKnob), static_cast<juce::Component*>(&lblMasterMix),
-                     static_cast<juce::Component*>(&ceilingKnob),   static_cast<juce::Component*>(&lblCeiling) })
-        c->setVisible(true);
-    addAndMakeVisible(limiterBtn);
-
-    // Footer UI Scale
-    uiScaleBox.addItemList({ "UI SCALE: 100%", "UI SCALE: 125%", "UI SCALE: 150%" }, 1);
-    uiScaleBox.setSelectedId(1, juce::dontSendNotification);
-    uiScaleBox.onChange = [this]
-    {
-        constexpr std::array<float, 3> kScales { 1.0f, 1.25f, 1.5f };
-        const float sc = kScales[static_cast<size_t>(std::clamp(uiScaleBox.getSelectedId() - 1, 0, 2))];
-        setSize(static_cast<int>(1020.0f * sc), static_cast<int>(620.0f * sc));
-    };
-    addAndMakeVisible(uiScaleBox);
-
-    // Wire APVTS Attachments
-    auto& vts = processor.getApvts();
-    attTrim      = std::make_unique<SliderAtt>(vts, "input_trim",   inputTrimKnob);
-    attMasterMix = std::make_unique<SliderAtt>(vts, "master_mix",   masterMixKnob);
-    attCeiling   = std::make_unique<SliderAtt>(vts, "ceiling",      ceilingKnob);
-    attLim       = std::make_unique<ButtonAtt>(vts, "limiter_on",   limiterBtn);
-
-    attM01Sens    = std::make_unique<SliderAtt>(vts, "m01_sens",      m01Sens);
-    attM01Mix     = std::make_unique<SliderAtt>(vts, "m01_mix",       m01Mix);
-    attM01Thresh  = std::make_unique<SliderAtt>(vts, "m01_thresh",    m01Thresh);
-    attM01DeClick = std::make_unique<SliderAtt>(vts, "m01_declick",   m01DeClick);
-    attM01Grid    = std::make_unique<ComboAtt> (vts, "m01_grid",      m01GridBox);
-    attM01Trig    = std::make_unique<ComboAtt> (vts, "m01_trig_mode", m01TrigBox);
-    attM01Pattern = std::make_unique<ComboAtt> (vts, "m01_pattern",   m01PatternBox);
-    attM01Hq      = std::make_unique<ButtonAtt>(vts, "m01_hq",        m01HqBtn);
-
-    attM02Sens       = std::make_unique<SliderAtt>(vts, "m02_sens",        m02Sens);
-    attM02Mix        = std::make_unique<SliderAtt>(vts, "m02_mix",         m02Mix);
-    attM02Glide      = std::make_unique<SliderAtt>(vts, "m02_glide",       m02Glide);
-    attM02Key        = std::make_unique<ComboAtt> (vts, "m02_key",         m02KeyBox);
-    attM02Scale      = std::make_unique<ComboAtt> (vts, "m02_scale",       m02ScaleBox);
-    attM02MidiFollow = std::make_unique<ButtonAtt>(vts, "m02_midi_follow", m02MidiFollowBtn);
-    attM02Poly       = std::make_unique<ButtonAtt>(vts, "m02_poly",        m02PolyBtn);
-
-    if (auto* pCont = vts.getParameter("m02_contour"))
-    {
-        attM02Contour = std::make_unique<juce::ParameterAttachment>(
-            *pCont, [this](float v) { updateContourVisuals(static_cast<int>(std::lround(v))); });
-        attM02Contour->sendInitialUpdate();
-    }
-
-    attM03Sens      = std::make_unique<SliderAtt>(vts, "m03_sens",      m03Sens);
-    attM03Mix       = std::make_unique<SliderAtt>(vts, "m03_mix",       m03Mix);
-    attM03Sub       = std::make_unique<SliderAtt>(vts, "m03_sub_duck",  m03SubDuck);
-    attM03Top       = std::make_unique<SliderAtt>(vts, "m03_top_duck",  m03TopDuck);
-    attM03Smooth    = std::make_unique<SliderAtt>(vts, "m03_smooth",    m03Smooth);
-    attM03Rate      = std::make_unique<ComboAtt> (vts, "m03_rate",      m03RateBox);
-    attM03Crossover = std::make_unique<ComboAtt> (vts, "m03_crossover", m03CrossoverBox);
-    attM03ExtSc     = std::make_unique<ButtonAtt>(vts, "m03_ext_sc",    m03ExtScBtn);
-
-    // Inverted Power Pills: ON = bypass parameter 0.0f
-    auto bindPower = [this, &vts](const juce::String& id, juce::TextButton& btn,
-                                  std::unique_ptr<juce::ParameterAttachment>& att)
-    {
-        if (auto* param = vts.getParameter(id))
-        {
-            att = std::make_unique<juce::ParameterAttachment>(
-                *param, [this](float) { updatePowerPillVisuals(); });
-            btn.onClick = [param]
-            {
-                const bool currentlyBypassed = param->getValue() >= 0.5f;
-                param->setValueNotifyingHost(currentlyBypassed ? 0.0f : 1.0f);
-            };
-            att->sendInitialUpdate();
+            const bool isLit = (s < litSegments);
+            g.setColour(isLit ? activeCol : juce::Colour(0xff1b1f26));
+            g.fillRoundedRectangle(segRect, 1.5f);
         }
-    };
-    bindPower("m01_bypass", pwrM01, attPwrM01);
-    bindPower("m02_bypass", pwrM02, attPwrM02);
-    bindPower("m03_bypass", pwrM03, attPwrM03);
-
-    selectTab(1);
+    }
 }
-
-MergeAudioProcessorEditor::~MergeAudioProcessorEditor()
-{
-    setLookAndFeel(nullptr);
-}
-
-void MergeAudioProcessorEditor::configureKnob(juce::Slider& s, juce::Label& lbl, const juce::String& name,
-                                              juce::Colour accent, double defaultVal)
-{
-    s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 16);
-    s.setColour(juce::Slider::rotarySliderFillColourId, accent);
-    s.setDoubleClickReturnValue(true, defaultVal);
-    addChildComponent(s);
-
-    lbl.setText(name, juce::dontSendNotification);
-    lbl.setJustificationType(juce::Justification::centred);
-    lbl.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
-    lbl.setColour(juce::Label::textColourId, juce::Colour(0xffcbd5e1));
-    addChildComponent(lbl);
-}
-
-void MergeAudioProcessorEditor::configurePowerPill(juce::TextButton& btn, juce::Colour accent)
+figurePowerPill(juce::TextButton& btn, juce::Colour accent)
 {
     btn.setColour(juce::TextButton::buttonOnColourId, accent.withAlpha(0.85f));
     btn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e222a));
