@@ -233,7 +233,7 @@ public:
         for (int ch = 0; ch < 2; ++ch)
             delayLine[ch].assign(static_cast<size_t>(delayBufferSize), 0.0f);
 
-        minQueue.prepare(lookaheadSamples);
+        minQueue.prepare(lookaheadSamples + 2);
         ceilingRamp.reset(sampleRate, 0.005);
 
         fastRelCoeff = static_cast<float>(std::exp(-1.0 / (0.015 * sampleRate)));
@@ -268,7 +268,10 @@ public:
         if (numSamples <= 0 || numCh <= 0)
             return;
 
-        ceilingRamp.setTargetValue(std::clamp(ceilingDbTP, -12.0f, 0.0f));
+        const float clampedCeil = std::clamp(ceilingDbTP, -12.0f, 0.0f);
+        if (std::abs(ceilingRamp.getTargetValue() - clampedCeil) > 1e-6f)
+            ceilingRamp.setCurrentAndTargetValue(clampedCeil);
+
         const bool isStereo = (numCh >= 2);
 
         float maxGrDb = 0.0f;
@@ -300,7 +303,7 @@ public:
             const float tpDb = 20.0f * std::log10(std::max(tpLin, 1e-6f));
             const float reqGrDb = std::min(0.0f, ceilDb - tpDb);
 
-            const float targetGrDb = minQueue.pushAndGetMin(reqGrDb, lookaheadSamples);
+            const float targetGrDb = minQueue.pushAndGetMin(reqGrDb, lookaheadSamples + 1);
 
             if (targetGrDb < smoothedGrDb)
             {
@@ -330,11 +333,19 @@ public:
             float outL = std::clamp(delL * gainLin, -ceilLin, ceilLin);
             float outR = isStereo ? std::clamp(delR * gainLin, -ceilLin, ceilLin) : 0.0f;
 
+            float outTpLin = outTpDetector.processSampleStereo(outL, outR, isStereo);
+            if (outTpLin > ceilLin && outTpLin > 1e-9f)
+            {
+                const float trimScale = ceilLin / outTpLin;
+                outL = std::clamp(outL * trimScale, -ceilLin, ceilLin);
+                outR = isStereo ? std::clamp(outR * trimScale, -ceilLin, ceilLin) : 0.0f;
+                outTpLin = ceilLin;
+            }
+
             buffer.setSample(0, i, outL);
             if (isStereo)
                 buffer.setSample(1, i, outR);
 
-            const float outTpLin = outTpDetector.processSampleStereo(outL, outR, isStereo);
             maxGrDb = std::min(maxGrDb, smoothedGrDb);
             maxSamplePeak = std::max(maxSamplePeak, std::max(std::abs(outL), std::abs(outR)));
             maxTpPeak = std::max(maxTpPeak, outTpLin);
