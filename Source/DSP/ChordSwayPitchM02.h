@@ -268,10 +268,15 @@ public:
 
             const double aaCutoff = std::clamp(0.45 * sampleRate / std::max(1.0, pitchRatio),
                                                1000.0, 0.45 * sampleRate);
+            const double svfG = std::tan(juce::MathConstants<double>::pi * aaCutoff / sampleRate);
+            constexpr double svfK = 1.41421356237309504880;
+            const double svfA1 = 1.0 / (1.0 + svfG * (svfG + svfK));
+            const double svfA2 = svfG * svfA1;
+            const double svfA3 = svfG * svfA2;
 
             for (int ch = 0; ch < numCh; ++ch)
             {
-                double w = processAntiImagingSvf(ch, static_cast<double>(wetOut[ch]), aaCutoff);
+                double w = processAntiImagingSvf(ch, static_cast<double>(wetOut[ch]), svfA1, svfA2, svfA3);
                 const double dcOut = w - dcX1[ch] + dcR * dcY1[ch];
                 dcX1[ch] = w;
                 dcY1[ch] = dcOut;
@@ -430,14 +435,8 @@ private:
         return smooth;
     }
 
-    inline double processAntiImagingSvf(int ch, double v0, double fc) noexcept
+    inline double processAntiImagingSvf(int ch, double v0, double a1, double a2, double a3) noexcept
     {
-        const double g = std::tan(juce::MathConstants<double>::pi * fc / sampleRate);
-        constexpr double k = 1.41421356237309504880;
-        const double a1 = 1.0 / (1.0 + g * (g + k));
-        const double a2 = g * a1;
-        const double a3 = g * a2;
-
         const double v3 = v0 - svfIc2[ch];
         const double v1 = a1 * svfIc1[ch] + a2 * v3;
         const double v2 = svfIc2[ch] + a2 * svfIc1[ch] + a3 * v3;

@@ -94,9 +94,14 @@ private:
     std::atomic<float> *pMasterBypass = nullptr, *pRouting = nullptr, *pInputTrim = nullptr,
                        *pMasterMix = nullptr, *pCeiling = nullptr, *pLimiterOn = nullptr,
                        *pM01Bypass = nullptr, *pM01Mix = nullptr, *pM01Sens = nullptr,
-                       *pM02Bypass = nullptr, *pM02Mix = nullptr, *pM02Sens = nullptr, *pM02Poly = nullptr,
+                       *pM01Thresh = nullptr, *pM01DeClick = nullptr, *pM01Grid = nullptr,
+                       *pM01TrigMode = nullptr, *pM01Pattern = nullptr, *pM01Hq = nullptr,
+                       *pM02Bypass = nullptr, *pM02Mix = nullptr, *pM02Sens = nullptr,
+                       *pM02Glide = nullptr, *pM02Key = nullptr, *pM02Scale = nullptr,
+                       *pM02MidiFollow = nullptr, *pM02Poly = nullptr, *pM02Contour = nullptr,
                        *pM03Bypass = nullptr, *pM03Mix = nullptr, *pM03Sens = nullptr,
-                       *pM03SubDuck = nullptr, *pM03TopDuck = nullptr, *pM03Crossover = nullptr, *pM03ExtSc = nullptr;
+                       *pM03SubDuck = nullptr, *pM03TopDuck = nullptr, *pM03Smooth = nullptr,
+                       *pM03Rate = nullptr, *pM03Crossover = nullptr, *pM03ExtSc = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MergeAudioProcessor)
 };

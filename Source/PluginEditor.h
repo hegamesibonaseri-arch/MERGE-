@@ -69,10 +69,10 @@ private:
     juce::ToggleButton m02MidiFollowBtn { "MIDI FOLLOW" };
     juce::ToggleButton m02PolyBtn { "POLY" };
     std::array<juce::TextButton, 4> m02ContourBtns {{
-        juce::TextButton { "SMOOTH" },
-        juce::TextButton { "SWAY" },
-        juce::TextButton { "STEP" },
-        juce::TextButton { "GLIDE" }
+        juce::TextButton { "Sway & Bloom" },
+        juce::TextButton { "Anticipate" },
+        juce::TextButton { "Gravity Pull" },
+        juce::TextButton { "Fretless" }
     }};
 
     // M03 Controls
@@ -86,6 +86,7 @@ private:
     juce::Label lblTrim, lblMasterMix, lblCeiling;
     juce::ToggleButton limiterBtn { "LIMITER" };
     juce::Rectangle<int> ledMeterBounds;
+    juce::Rectangle<int> workspaceDeckBounds;
 
     // Footer & Telemetry
     juce::ComboBox uiScaleBox;

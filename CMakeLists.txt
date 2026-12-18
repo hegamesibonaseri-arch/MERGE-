@@ -108,6 +108,10 @@ target_link_libraries(MERGE PRIVATE
     juce::juce_recommended_warning_flags
 )
 
+if(MSVC)
+    target_compile_options(MERGE PRIVATE /utf-8)
+endif()
+
 #==============================================================================
 # Automated DSP, PDC & State Contract Test Suite (ctest)
 #==============================================================================
@@ -141,6 +145,10 @@ target_link_libraries(MergeTests PRIVATE
 if(MERGE_ENABLE_SANITIZERS AND NOT MSVC)
     target_compile_options(MergeTests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(MergeTests PRIVATE -fsanitize=address,undefined)
+endif()
+
+if(MSVC)
+    target_compile_options(MergeTests PRIVATE /utf-8)
 endif()
 
 include(CTest)

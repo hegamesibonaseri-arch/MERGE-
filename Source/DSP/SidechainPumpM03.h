@@ -42,6 +42,16 @@ struct ZdfLowShelf
         m2 = (A * A) - 1.0;
     }
 
+    void copyCoeffsFrom(const ZdfLowShelf& other) noexcept
+    {
+        a1 = other.a1;
+        a2 = other.a2;
+        a3 = other.a3;
+        m0 = other.m0;
+        m1 = other.m1;
+        m2 = other.m2;
+    }
+
     inline double processSample(double v0) noexcept
     {
         const double v3 = v0 - ic2;
@@ -205,6 +215,8 @@ public:
 
         if (params.bypassed && !bypassRamp.isSmoothing() && bypassRamp.getCurrentValue() == 0.0f)
         {
+            smoothedSubDb = 0.0;
+            smoothedTopDb = 0.0;
             outTelemetry.peakGrDb = 0.0f;
             outTelemetry.extScActive = false;
             return;
@@ -293,6 +305,18 @@ public:
             const float totalWet = activeWet * parallelMix;
             const float totalDry = 1.0f - totalWet;
 
+            const bool applyShelf = useSplit && std::abs(stageDiffDb) > 1e-4;
+            if (applyShelf)
+            {
+                shelfStage1[0].update(sampleRate, crossoverHz, stageDiffDb);
+                shelfStage2[0].copyCoeffsFrom(shelfStage1[0]);
+                if (numCh > 1)
+                {
+                    shelfStage1[1].copyCoeffsFrom(shelfStage1[0]);
+                    shelfStage2[1].copyCoeffsFrom(shelfStage1[0]);
+                }
+            }
+
             for (int ch = 0; ch < numCh; ++ch)
             {
                 float drySample = mainBuffer.getSample(ch, i);
@@ -301,12 +325,8 @@ public:
 
                 double wet = static_cast<double>(drySample) * topGainLin;
 
-                if (useSplit && std::abs(stageDiffDb) > 1e-4)
-                {
-                    shelfStage1[ch].update(sampleRate, crossoverHz, stageDiffDb);
-                    shelfStage2[ch].update(sampleRate, crossoverHz, stageDiffDb);
+                if (applyShelf)
                     wet = shelfStage2[ch].processSample(shelfStage1[ch].processSample(wet));
-                }
 
                 wet = dcBlocker[ch].processSample(wet);
 

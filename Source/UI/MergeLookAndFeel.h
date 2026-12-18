@@ -65,22 +65,36 @@ public:
                                                     juce::PathStrokeType::rounded));
         }
 
-        const float capRadius = std::max(2.0f, radius - arcThickness - 2.0f);
-        juce::ColourGradient capGrad(juce::Colour(0xff232730), centre.x, centre.y - capRadius,
-                                     juce::Colour(0xff13161b), centre.x, centre.y + capRadius, false);
+        const float capRadius = std::max(2.0f, radius - arcThickness - 2.2f);
+        // Subtle drop shadow under machined cap
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillEllipse(centre.x - capRadius, centre.y - capRadius + 1.5f, capRadius * 2.0f, capRadius * 2.0f);
+
+        // Machined metallic aluminum cap gradient
+        juce::ColourGradient capGrad(juce::Colour(0xffd2d6dc), centre.x - capRadius * 0.4f, centre.y - capRadius,
+                                     juce::Colour(0xff525864), centre.x + capRadius * 0.4f, centre.y + capRadius, false);
+        capGrad.addColour(0.48, juce::Colour(0xff9aa2ae));
         g.setGradientFill(capGrad);
         g.fillEllipse(centre.x - capRadius, centre.y - capRadius, capRadius * 2.0f, capRadius * 2.0f);
 
-        g.setColour(juce::Colour(0xff384050).withAlpha(isEnabled ? 0.7f : 0.3f));
+        // Inner turned face & bevel highlight ring
+        const float innerCap = capRadius * 0.84f;
+        juce::ColourGradient innerGrad(juce::Colour(0xff2c313b), centre.x, centre.y - innerCap,
+                                       juce::Colour(0xff181b21), centre.x, centre.y + innerCap, false);
+        g.setGradientFill(innerGrad);
+        g.fillEllipse(centre.x - innerCap, centre.y - innerCap, innerCap * 2.0f, innerCap * 2.0f);
+
+        g.setColour(juce::Colours::white.withAlpha(isEnabled ? 0.28f : 0.10f));
         g.drawEllipse(centre.x - capRadius, centre.y - capRadius, capRadius * 2.0f, capRadius * 2.0f, 1.0f);
 
-        const float innerTick = capRadius * 0.35f;
-        const float outerTick = capRadius * 0.85f;
+        // Indicator notch
+        const float innerTick = innerCap * 0.25f;
+        const float outerTick = innerCap * 0.90f;
         const float sinA = std::sin(toAngle);
         const float cosA = std::cos(toAngle);
-        g.setColour(isEnabled ? accent.brighter(0.25f) : juce::Colour(0xff6b7280));
+        g.setColour(isEnabled ? accent.brighter(0.30f) : juce::Colour(0xff6b7280));
         g.drawLine(centre.x + innerTick * sinA, centre.y - innerTick * cosA,
-                   centre.x + outerTick * sinA, centre.y - outerTick * cosA, 2.0f);
+                   centre.x + outerTick * sinA, centre.y - outerTick * cosA, 2.2f);
     }
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,

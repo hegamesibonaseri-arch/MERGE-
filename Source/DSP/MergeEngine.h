@@ -161,6 +161,7 @@ public:
         if (numSamples <= 0 || numCh <= 0 || dryDelaySize == 0)
             return;
 
+        float outPeak = 0.0f;
         for (int i = 0; i < numSamples; ++i)
         {
             const size_t readPos = (dryWritePos + dryDelaySize - static_cast<size_t>(budget.totalSamples)) % dryDelaySize;
@@ -169,11 +170,19 @@ public:
                 float s = mainBuffer.getSample(ch, i);
                 if (!std::isfinite(s)) s = 0.0f;
                 dryDelayLine[ch][dryWritePos] = s;
-                mainBuffer.setSample(ch, i, dryDelayLine[ch][readPos]);
+                const float outS = dryDelayLine[ch][readPos];
+                outPeak = std::max(outPeak, std::abs(outS));
+                mainBuffer.setSample(ch, i, outS);
             }
             if (++dryWritePos >= dryDelaySize)
                 dryWritePos = 0;
         }
+
+        ScopeTelemetryFrame frame;
+        frame.audioPeak = outPeak;
+        frame.outputPeakDb = 20.0f * std::log10(std::max(outPeak, 1e-5f));
+        frame.outputTruePeakDbTP = frame.outputPeakDb;
+        telemetryQueue.push(frame);
     }
 
     void processBlock(juce::AudioBuffer<float>& mainBuffer,
@@ -259,6 +268,7 @@ public:
         const bool isPureDry = (params.masterMix == 0.0f && !masterMixRamp.isSmoothing()
                                 && masterMixRamp.getCurrentValue() == 0.0f);
 
+        float postMixPeak = 0.0f;
         for (int i = 0; i < numSamples; ++i)
         {
             const float mix = masterMixRamp.getNextValue();
@@ -274,15 +284,14 @@ public:
             for (int ch = 0; ch < numCh; ++ch)
             {
                 const float dry = dryBlockScratch.getSample(ch, i);
-                if (isPureDry)
-                {
-                    mainBuffer.setSample(ch, i, dry);
-                }
-                else
+                float finalOut = dry;
+                if (!isPureDry)
                 {
                     const float wet = mainBuffer.getSample(ch, i) * routeGain;
-                    mainBuffer.setSample(ch, i, dry * (1.0f - mix) + wet * mix);
+                    finalOut = dry * (1.0f - mix) + wet * mix;
                 }
+                mainBuffer.setSample(ch, i, finalOut);
+                postMixPeak = std::max(postMixPeak, std::abs(finalOut));
             }
         }
 
@@ -295,8 +304,8 @@ public:
         frame.m03PeakGrDb = t03.peakGrDb;
         frame.m03Phase = t03.phase;
         frame.limiterGrDb = tLim.gainReductionDb;
-        frame.outputPeakDb = tLim.outputSamplePeakDb;
-        frame.outputTruePeakDbTP = tLim.outputTruePeakDbTP;
+        frame.outputPeakDb = 20.0f * std::log10(std::max(postMixPeak, 1e-5f));
+        frame.outputTruePeakDbTP = isPureDry ? frame.outputPeakDb : tLim.outputTruePeakDbTP;
         frame.midiInActive = t02.midiInActive;
         frame.extScActive = t03.extScActive;
         frame.m01GridLocked = t01.gridLocked;
